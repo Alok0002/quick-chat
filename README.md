@@ -1,3 +1,6 @@
+<img width="947" height="590" alt="Screenshot 2026-11-28 214250" src="https://github.com/user-attachments/assets/d8a52c6e-3d6d-4258-adf0-4da6040d7cc8" />
+<img width="655" height="464" alt="Screenshot 2026-11-28 214147" src="https://github.com/user-attachments/assets/623f9daf-0442-430d-ac98-55a1be0f62bb" />
+<img width="350" height="583" alt="Screenshot 2026-11-28 214111" src="https://github.com/user-attachments/assets/fa7c4d5c-aa4b-49e3-8809-b8aced2b34fc" />
 # 💬 Quick Chat
 
 
