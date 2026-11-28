@@ -1,0 +1,2711 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Quick Chat — Connect instantly. Chat freely.</title>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+          },
+          colors: {
+            qc: {
+              bg: '#0B0B0F',
+              surface: '#17171F',
+              surfaceHover: '#1F1F2B',
+              border: '#272734',
+              purple: '#8B5CF6',
+              deepPurple: '#6D28D9',
+              incoming: '#272333',
+              outgoing: '#6D28D9',
+              muted: '#A1A1AA',
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    /* Custom scrollbar for dark purple-and-black aesthetic */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0B0B0F;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #272734;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #8B5CF6;
+    }
+
+    /* Typing dot animation */
+    @keyframes typingBounce {
+      0%, 60%, 100% { transform: translateY(0); opacity: 0.4; }
+      30% { transform: translateY(-4px); opacity: 1; }
+    }
+    .typing-dot:nth-child(1) { animation: typingBounce 1.2s infinite ease-in-out 0s; }
+    .typing-dot:nth-child(2) { animation: typingBounce 1.2s infinite ease-in-out 0.2s; }
+    .typing-dot:nth-child(3) { animation: typingBounce 1.2s infinite ease-in-out 0.4s; }
+
+    /* Message fade-in */
+    @keyframes msgPop {
+      from { opacity: 0; transform: translateY(8px) scale(0.98); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    .msg-animate {
+      animation: msgPop 0.18s ease-out forwards;
+    }
+  </style>
+</head>
+<body class="bg-[#0B0B0F] text-white font-sans antialiased selection:bg-[#8B5CF6] selection:text-white overflow-hidden h-screen w-screen">
+
+  <!-- Toast Notification Container (Replaces alert/confirm) -->
+  <div id="toast-container" class="fixed top-4 right-4 z-50 flex flex-col gap-2 pointer-events-none max-w-sm w-full px-4 sm:px-0"></div>
+
+  <!-- Confirmation Dialog Modal (Replaces native confirm()) -->
+  <div id="confirm-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 backdrop-blur-sm p-4">
+    <div class="bg-[#17171F] border border-[#272734] rounded-2xl max-w-md w-full p-6 shadow-2xl">
+      <div class="flex items-center gap-3 mb-3">
+        <div class="w-10 h-10 rounded-xl bg-red-500/15 text-red-400 flex items-center justify-center shrink-0">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+          </svg>
+        </div>
+        <h3 id="confirm-title" class="text-lg font-bold text-white">Confirm Action</h3>
+      </div>
+      <p id="confirm-message" class="text-sm text-[#A1A1AA] mb-6 leading-relaxed">Are you sure you want to proceed?</p>
+      <div class="flex items-center justify-end gap-3">
+        <button id="confirm-cancel-btn" class="px-4 py-2.5 rounded-xl bg-[#272734] hover:bg-[#323242] text-sm font-medium text-white transition">Cancel</button>
+        <button id="confirm-ok-btn" class="px-4 py-2.5 rounded-xl bg-red-600 hover:bg-red-500 text-sm font-semibold text-white transition">Confirm</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 1. AUTHENTICATION SCREEN ==================== -->
+  <div id="auth-screen" class="h-full w-full overflow-y-auto flex items-center justify-center p-4 sm:p-6 bg-[#0B0B0F] relative">
+    <!-- Subtle ambient purple glow -->
+    <div class="absolute top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[520px] h-[520px] bg-[#8B5CF6]/10 rounded-full blur-[120px] pointer-events-none"></div>
+
+    <div class="w-full max-w-md bg-[#17171F] border border-[#272734] rounded-3xl p-6 sm:p-8 shadow-2xl relative z-10">
+      <!-- Brand Header & Custom SVG Logo -->
+      <div class="flex flex-col items-center text-center mb-7">
+        <div class="flex items-center gap-3 mb-2">
+          <!-- Custom Quick Chat Bubble SVG Logo -->
+          <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-[#8B5CF6] to-[#6D28D9] flex items-center justify-center shadow-lg shadow-[#8B5CF6]/25">
+            <svg class="w-7 h-7 text-white" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <path d="M16 4C8.82 4 3 9.15 3 15.5C3 18.67 4.45 21.54 6.81 23.62L5.35 27.65C5.15 28.2 5.69 28.72 6.23 28.5L10.89 26.62C12.51 27.06 14.22 27.3 16 27.3C23.18 27.3 29 22.15 29 15.8C29 9.45 23.18 4 16 4Z" fill="currentColor"/>
+              <path d="M17.5 10.5L12.5 16.5H16.5L14.5 21.5L19.5 15.5H15.5L17.5 10.5Z" fill="#0B0B0F"/>
+            </svg>
+          </div>
+          <span class="text-2xl sm:text-3xl font-extrabold tracking-tight text-white">Quick <span class="text-[#8B5CF6]">Chat</span></span>
+        </div>
+        <p class="text-sm text-[#A1A1AA]">Connect instantly. Chat freely.</p>
+        <!-- Live Cloud Sync Status Badge -->
+        <div id="auth-cloud-status" class="mt-2.5 inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#0B0B0F] border border-[#272734] text-[11px] font-medium text-[#A1A1AA]">
+          <span class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
+          <span>Connecting to Live Cloud...</span>
+        </div>
+      </div>
+
+      <!-- Auth Tabs -->
+      <div class="grid grid-cols-2 gap-1 p-1 bg-[#0B0B0F] rounded-2xl border border-[#272734] mb-6">
+        <button id="tab-login" onclick="switchAuthTab('login')" class="py-2.5 text-sm font-semibold rounded-xl bg-[#8B5CF6] text-white transition">Log In</button>
+        <button id="tab-register" onclick="switchAuthTab('register')" class="py-2.5 text-sm font-semibold rounded-xl text-[#A1A1AA] hover:text-white transition">Create Account</button>
+      </div>
+
+      <!-- Login Form -->
+      <form id="login-form" onsubmit="handleLogin(event)" class="space-y-4">
+        <div>
+          <label class="block text-xs font-semibold uppercase tracking-wider text-[#A1A1AA] mb-1.5">Email Address</label>
+          <input id="login-email" type="email" required placeholder="you@quickchat.app"
+            class="w-full px-4 py-3 rounded-xl bg-[#0B0B0F] border border-[#272734] text-white placeholder-[#A1A1AA]/50 focus:outline-none focus:border-[#8B5CF6] transition text-sm" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold uppercase tracking-wider text-[#A1A1AA] mb-1.5">Password</label>
+          <input id="login-password" type="password" required placeholder="••••••••"
+            class="w-full px-4 py-3 rounded-xl bg-[#0B0B0F] border border-[#272734] text-white placeholder-[#A1A1AA]/50 focus:outline-none focus:border-[#8B5CF6] transition text-sm" />
+        </div>
+        <button type="submit"
+          class="w-full py-3 rounded-xl bg-gradient-to-r from-[#8B5CF6] to-[#6D28D9] hover:opacity-95 text-white font-semibold text-sm shadow-lg shadow-[#8B5CF6]/25 transition cursor-pointer">
+          Sign In to Quick Chat
+        </button>
+      </form>
+
+      <!-- Register Form -->
+      <form id="register-form" onsubmit="handleRegister(event)" class="space-y-4 hidden">
+        <!-- Optional Profile Photo Upload on Registration -->
+        <div class="flex items-center gap-3 p-3 rounded-2xl bg-[#0B0B0F] border border-[#272734]">
+          <div id="reg-avatar-preview" class="w-12 h-12 rounded-full bg-[#8B5CF6] flex items-center justify-center font-bold text-sm text-white shrink-0 overflow-hidden">
+            QC
+          </div>
+          <div class="flex-1 min-w-0">
+            <label class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#272734] hover:bg-[#323242] text-xs font-semibold text-white cursor-pointer transition">
+              <svg class="w-3.5 h-3.5 text-[#8B5CF6]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+              </svg>
+              <span>Upload Profile Photo</span>
+              <input id="reg-avatar-input" type="file" accept="image/*" onchange="handleRegAvatarChange(event)" class="hidden" />
+            </label>
+            <p class="text-[11px] text-[#A1A1AA] mt-1 truncate">Optional · JPG, PNG, or WebP</p>
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold uppercase tracking-wider text-[#A1A1AA] mb-1.5">Display Name</label>
+          <input id="reg-name" type="text" required placeholder="Alex Rivera"
+            class="w-full px-4 py-2.5 rounded-xl bg-[#0B0B0F] border border-[#272734] text-white placeholder-[#A1A1AA]/50 focus:outline-none focus:border-[#8B5CF6] transition text-sm" />
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold uppercase tracking-wider text-[#A1A1AA] mb-1.5">Email Address</label>
+            <input id="reg-email" type="email" required placeholder="alex@quickchat.app"
+              class="w-full px-4 py-2.5 rounded-xl bg-[#0B0B0F] border border-[#272734] text-white placeholder-[#A1A1AA]/50 focus:outline-none focus:border-[#8B5CF6] transition text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold uppercase tracking-wider text-[#A1A1AA] mb-1.5">Phone Number</label>
+            <input id="reg-phone" type="tel" required placeholder="+91 98765 00000"
+              class="w-full px-4 py-2.5 rounded-xl bg-[#0B0B0F] border border-[#272734] text-white placeholder-[#A1A1AA]/50 focus:outline-none focus:border-[#8B5CF6] transition text-sm" />
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold uppercase tracking-wider text-[#A1A1AA] mb-1.5">Password</label>
+          <input id="reg-password" type="password" required minlength="4" placeholder="Create a password"
+            class="w-full px-4 py-2.5 rounded-xl bg-[#0B0B0F] border border-[#272734] text-white placeholder-[#A1A1AA]/50 focus:outline-none focus:border-[#8B5CF6] transition text-sm" />
+        </div>
+        <button type="submit"
+          class="w-full py-3 rounded-xl bg-gradient-to-r from-[#8B5CF6] to-[#6D28D9] hover:opacity-95 text-white font-semibold text-sm shadow-lg shadow-[#8B5CF6]/25 transition cursor-pointer">
+          Create Free Account
+        </button>
+      </form>
+
+      <!-- Visible Demo Credentials & Instant Login Switcher -->
+      <div class="mt-6 pt-5 border-t border-[#272734]">
+        <p class="text-xs font-semibold uppercase tracking-wider text-[#A1A1AA] text-center mb-3">Demo Panel Credentials (Click to Autofill / Login)</p>
+        <div class="space-y-2.5">
+          <!-- Admin Credentials Card -->
+          <div class="p-3 rounded-2xl bg-[#0B0B0F] border border-[#272734] hover:border-[#8B5CF6]/60 transition flex items-center justify-between gap-2">
+            <div class="min-w-0">
+              <div class="flex items-center gap-1.5">
+                <span class="px-1.5 py-0.5 rounded bg-[#8B5CF6]/20 text-[#8B5CF6] text-[10px] font-bold uppercase">Admin Panel</span>
+                <span class="text-xs font-semibold text-white truncate">Aria Vance</span>
+              </div>
+              <div class="text-[11px] text-[#A1A1AA] mt-1 font-mono truncate">
+                ID: <span class="text-white">admin@quickchat.app</span> · Pass: <span class="text-[#8B5CF6] font-bold">Admin@123</span>
+              </div>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button type="button" onclick="fillCredentials('admin@quickchat.app', 'Admin@123')" title="Fill Form"
+                class="px-2.5 py-1.5 rounded-lg bg-[#272734] hover:bg-[#323242] text-[11px] font-medium text-white transition">
+                Fill
+              </button>
+              <button type="button" onclick="quickDemoLogin('admin@quickchat.app')"
+                class="px-2.5 py-1.5 rounded-lg bg-[#8B5CF6] hover:bg-[#7C3AED] text-[11px] font-semibold text-white transition">
+                Login
+              </button>
+            </div>
+          </div>
+
+          <!-- Regular User Credentials Card -->
+          <div class="p-3 rounded-2xl bg-[#0B0B0F] border border-[#272734] hover:border-[#8B5CF6]/60 transition flex items-center justify-between gap-2">
+            <div class="min-w-0">
+              <div class="flex items-center gap-1.5">
+                <span class="px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-400 text-[10px] font-bold uppercase">User Panel</span>
+                <span class="text-xs font-semibold text-white truncate">Maya Lin</span>
+              </div>
+              <div class="text-[11px] text-[#A1A1AA] mt-1 font-mono truncate">
+                ID: <span class="text-white">maya@quickchat.app</span> · Pass: <span class="text-emerald-400 font-bold">User@123</span>
+              </div>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button type="button" onclick="fillCredentials('maya@quickchat.app', 'User@123')" title="Fill Form"
+                class="px-2.5 py-1.5 rounded-lg bg-[#272734] hover:bg-[#323242] text-[11px] font-medium text-white transition">
+                Fill
+              </button>
+              <button type="button" onclick="quickDemoLogin('maya@quickchat.app')"
+                class="px-2.5 py-1.5 rounded-lg bg-[#6D28D9] hover:bg-[#5B21B6] text-[11px] font-semibold text-white transition">
+                Login
+              </button>
+            </div>
+          </div>
+        </div>
+        <p class="text-[11px] text-[#A1A1AA] text-center mt-3">
+          <span class="text-emerald-400 font-semibold">Live Multi-Device Sync Active:</span> Add any phone number, send a message, and log in with that number on another device to receive it live!
+        </p>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 2. MAIN APPLICATION SHELL ==================== -->
+  <div id="app-shell" class="hidden h-full w-full flex overflow-hidden bg-[#0B0B0F]">
+
+    <!-- LEFT SIDEBAR: Brand, Profile, Actions & Conversation List -->
+    <aside id="sidebar-panel" class="w-full md:w-80 lg:w-96 bg-[#17171F] border-r border-[#272734] flex flex-col h-full shrink-0">
+      <!-- Top Brand Bar -->
+      <div class="px-4 py-3.5 border-b border-[#272734] flex items-center justify-between">
+        <div class="flex items-center gap-2.5">
+          <!-- Custom Chat Bubble SVG -->
+          <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-[#8B5CF6] to-[#6D28D9] flex items-center justify-center shadow-md shadow-[#8B5CF6]/20 shrink-0">
+            <svg class="w-5 h-5 text-white" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <path d="M16 4C8.82 4 3 9.15 3 15.5C3 18.67 4.45 21.54 6.81 23.62L5.35 27.65C5.15 28.2 5.69 28.72 6.23 28.5L10.89 26.62C12.51 27.06 14.22 27.3 16 27.3C23.18 27.3 29 22.15 29 15.8C29 9.45 23.18 4 16 4Z" fill="currentColor"/>
+              <path d="M17.5 10.5L12.5 16.5H16.5L14.5 21.5L19.5 15.5H15.5L17.5 10.5Z" fill="#0B0B0F"/>
+            </svg>
+          </div>
+          <div>
+            <h1 class="text-base font-extrabold tracking-tight leading-none">Quick <span class="text-[#8B5CF6]">Chat</span></h1>
+            <div id="sidebar-cloud-status" class="flex items-center gap-1 mt-1 text-[10px] text-emerald-400 font-medium">
+              <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+              <span>Live Cloud Sync</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Admin Dashboard Button (Visible only for Admin role) -->
+        <button id="admin-nav-btn" onclick="toggleAdminView()" title="Admin Dashboard"
+          class="hidden items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-[#8B5CF6]/15 hover:bg-[#8B5CF6]/25 border border-[#8B5CF6]/40 text-[#8B5CF6] text-xs font-semibold transition">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
+          </svg>
+          <span>Admin</span>
+        </button>
+      </div>
+
+      <!-- Current User Profile Card -->
+      <div class="px-4 py-3 border-b border-[#272734] flex items-center justify-between bg-[#0B0B0F]/40">
+        <button onclick="openProfileModal()" class="flex items-center gap-3 min-w-0 text-left group">
+          <div id="sidebar-user-avatar" class="w-10 h-10 rounded-full flex items-center justify-center font-bold text-sm text-white shrink-0 relative overflow-visible">
+            <!-- Avatar or initials injected via JS -->
+          </div>
+          <div class="min-w-0">
+            <div class="flex items-center gap-1.5">
+              <span id="sidebar-user-name" class="text-sm font-semibold text-white truncate group-hover:text-[#8B5CF6] transition">User</span>
+              <span id="sidebar-role-badge" class="hidden px-1.5 py-0.5 text-[10px] font-bold uppercase rounded bg-[#8B5CF6]/20 text-[#8B5CF6]">Admin</span>
+            </div>
+            <p id="sidebar-user-phone" class="text-[11px] text-[#8B5CF6] font-medium truncate">+91 98765 43210</p>
+            <p id="sidebar-user-bio" class="text-xs text-[#A1A1AA] truncate">Available on Quick Chat</p>
+          </div>
+        </button>
+
+        <div class="flex items-center gap-1 shrink-0">
+          <button onclick="openProfileModal()" title="Edit Profile & Photo" class="p-2 rounded-xl text-[#A1A1AA] hover:text-white hover:bg-[#272734] transition">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+              <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+            </svg>
+          </button>
+          <button onclick="handleLogout()" title="Log Out" class="p-2 rounded-xl text-[#A1A1AA] hover:text-red-400 hover:bg-red-500/10 transition">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- Search & New Chat / Add Number Action Buttons -->
+      <div class="p-3 space-y-2.5 border-b border-[#272734]">
+        <div class="relative">
+          <svg class="w-4 h-4 text-[#A1A1AA] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+          </svg>
+          <input id="sidebar-search" type="text" oninput="renderConversationList()" placeholder="Search chats, names, or numbers..."
+            class="w-full pl-10 pr-4 py-2 rounded-xl bg-[#0B0B0F] border border-[#272734] text-sm text-white placeholder-[#A1A1AA] focus:outline-none focus:border-[#8B5CF6] transition" />
+        </div>
+        <div class="grid grid-cols-3 gap-1.5">
+          <button onclick="openNewPrivateModal()"
+            class="flex items-center justify-center gap-1 py-2 px-2 rounded-xl bg-[#8B5CF6] hover:bg-[#7C3AED] text-white text-xs font-semibold transition shadow-sm">
+            <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" />
+            </svg>
+            <span class="truncate">Chat</span>
+          </button>
+          <button onclick="openAddNumberModal()"
+            class="flex items-center justify-center gap-1 py-2 px-2 rounded-xl bg-[#272734] hover:bg-[#323242] text-white text-xs font-semibold transition">
+            <svg class="w-3.5 h-3.5 text-emerald-400 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M18 9v3m0 0v3m0-3h3m-3 0h-3m-2-5a4 4 0 11-8 0 4 4 0 018 0zM3 20a6 6 0 0112 0v1H3v-1z" />
+            </svg>
+            <span class="truncate">+ Number</span>
+          </button>
+          <button onclick="openCreateGroupModal()"
+            class="flex items-center justify-center gap-1 py-2 px-2 rounded-xl bg-[#272734] hover:bg-[#323242] text-white text-xs font-semibold transition">
+            <svg class="w-3.5 h-3.5 text-[#8B5CF6] shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z" />
+            </svg>
+            <span class="truncate">Group</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Filter Pills -->
+      <div class="px-3 py-2 flex items-center gap-1.5 border-b border-[#272734] text-xs">
+        <button onclick="setChatFilter('all')" id="filter-all" class="px-3 py-1 rounded-full font-medium bg-[#8B5CF6] text-white transition">All</button>
+        <button onclick="setChatFilter('private')" id="filter-private" class="px-3 py-1 rounded-full font-medium text-[#A1A1AA] hover:text-white hover:bg-[#272734] transition">Direct</button>
+        <button onclick="setChatFilter('group')" id="filter-group" class="px-3 py-1 rounded-full font-medium text-[#A1A1AA] hover:text-white hover:bg-[#272734] transition">Groups</button>
+      </div>
+
+      <!-- Conversation List -->
+      <div id="conversation-list" class="flex-1 overflow-y-auto divide-y divide-[#272734]/50">
+        <!-- Conversations rendered dynamically -->
+      </div>
+    </aside>
+
+    <!-- RIGHT MAIN PANEL: Active Chat OR Admin Dashboard -->
+    <main id="main-content-panel" class="hidden md:flex flex-1 flex-col h-full bg-[#0B0B0F] relative min-w-0">
+
+      <!-- VIEW A: EMPTY STATE (No conversation selected yet) -->
+      <div id="empty-chat-view" class="flex-1 flex flex-col items-center justify-center p-6 text-center">
+        <div class="w-20 h-20 rounded-3xl bg-[#17171F] border border-[#272734] flex items-center justify-center mb-5 shadow-xl">
+          <svg class="w-10 h-10 text-[#8B5CF6]" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <path d="M16 4C8.82 4 3 9.15 3 15.5C3 18.67 4.45 21.54 6.81 23.62L5.35 27.65C5.15 28.2 5.69 28.72 6.23 28.5L10.89 26.62C12.51 27.06 14.22 27.3 16 27.3C23.18 27.3 29 22.15 29 15.8C29 9.45 23.18 4 16 4Z" fill="currentColor"/>
+            <path d="M17.5 10.5L12.5 16.5H16.5L14.5 21.5L19.5 15.5H15.5L17.5 10.5Z" fill="#0B0B0F"/>
+          </svg>
+        </div>
+        <h2 class="text-xl font-bold text-white mb-2">Welcome to Quick Chat</h2>
+        <p class="text-sm text-[#A1A1AA] max-w-md mb-6 leading-relaxed">
+          Select an existing conversation from the sidebar, start a direct message with a team member, or create a group room to collaborate in real time.
+        </p>
+        <div class="flex flex-wrap items-center justify-center gap-3">
+          <button onclick="openNewPrivateModal()" class="px-4 py-2.5 rounded-xl bg-[#8B5CF6] hover:bg-[#7C3AED] text-white text-sm font-semibold transition">
+            Start Private Chat
+          </button>
+          <button onclick="openAddNumberModal()" class="px-4 py-2.5 rounded-xl bg-[#17171F] hover:bg-[#272734] border border-[#272734] text-emerald-400 text-sm font-semibold transition">
+            + Add New Number
+          </button>
+          <button onclick="openCreateGroupModal()" class="px-4 py-2.5 rounded-xl bg-[#17171F] hover:bg-[#272734] border border-[#272734] text-white text-sm font-semibold transition">
+            Create Group Room
+          </button>
+        </div>
+      </div>
+
+      <!-- VIEW B: ACTIVE CONVERSATION WINDOW (Supports Drag & Drop Files/Images) -->
+      <div id="active-chat-view"
+        ondragover="handleChatDragOver(event)"
+        ondragleave="handleChatDragLeave(event)"
+        ondrop="handleChatDrop(event)"
+        class="hidden flex-1 flex flex-col h-full min-h-0 relative">
+
+        <!-- Drag & Drop Overlay -->
+        <div id="chat-drop-overlay" class="hidden absolute inset-0 z-30 bg-[#0B0B0F]/90 backdrop-blur-sm border-2 border-dashed border-[#8B5CF6] m-3 rounded-3xl flex flex-col items-center justify-center pointer-events-none">
+          <div class="w-16 h-16 rounded-2xl bg-[#8B5CF6]/20 text-[#8B5CF6] flex items-center justify-center mb-3">
+            <svg class="w-8 h-8" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
+            </svg>
+          </div>
+          <p class="text-base font-bold text-white">Drop Image or Document Here</p>
+          <p class="text-xs text-[#A1A1AA] mt-1">Send photos, PDFs, spreadsheets, or text files instantly</p>
+        </div>
+
+        <!-- Chat Header -->
+        <header class="px-4 py-3 bg-[#17171F] border-b border-[#272734] flex items-center justify-between shrink-0">
+          <div class="flex items-center gap-3 min-w-0">
+            <!-- Mobile Back Button -->
+            <button onclick="closeMobileChat()" class="md:hidden p-2 -ml-2 rounded-xl text-[#A1A1AA] hover:text-white hover:bg-[#272734]">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" />
+              </svg>
+            </button>
+
+            <div id="chat-header-avatar" class="w-10 h-10 rounded-full flex items-center justify-center font-bold text-sm text-white shrink-0 overflow-hidden"></div>
+            <div class="min-w-0">
+              <div class="flex items-center gap-2">
+                <h2 id="chat-header-title" class="text-sm sm:text-base font-bold text-white truncate">Conversation</h2>
+                <span id="chat-header-badge" class="hidden px-2 py-0.5 text-[10px] font-semibold rounded-full bg-[#8B5CF6]/20 text-[#8B5CF6]">Group</span>
+              </div>
+              <p id="chat-header-subtitle" class="text-xs text-[#A1A1AA] truncate">Online</p>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-2">
+            <!-- Group / Conversation Details Toggle -->
+            <button onclick="toggleInfoDrawer()" id="chat-info-btn" title="Conversation Details"
+              class="p-2.5 rounded-xl bg-[#0B0B0F] hover:bg-[#272734] border border-[#272734] text-[#A1A1AA] hover:text-white transition">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+              </svg>
+            </button>
+          </div>
+        </header>
+
+        <!-- Chat Body + Optional Right Info Drawer -->
+        <div class="flex-1 flex min-h-0 relative overflow-hidden">
+          <!-- Messages Stream -->
+          <div id="messages-container" class="flex-1 overflow-y-auto p-4 sm:p-6 space-y-3 flex flex-col">
+            <!-- Messages dynamically rendered here -->
+          </div>
+
+          <!-- Typing Indicator Bar -->
+          <div id="typing-indicator" class="hidden absolute bottom-2 left-4 sm:left-6 bg-[#17171F] border border-[#272734] px-3.5 py-2 rounded-2xl shadow-lg flex items-center gap-2 text-xs text-[#A1A1AA]">
+            <div class="flex items-center gap-1">
+              <span class="w-1.5 h-1.5 rounded-full bg-[#8B5CF6] typing-dot"></span>
+              <span class="w-1.5 h-1.5 rounded-full bg-[#8B5CF6] typing-dot"></span>
+              <span class="w-1.5 h-1.5 rounded-full bg-[#8B5CF6] typing-dot"></span>
+            </div>
+            <span id="typing-text">Someone is typing...</span>
+          </div>
+
+          <!-- Group / Member Info Drawer -->
+          <aside id="chat-info-drawer" class="hidden w-72 sm:w-80 bg-[#17171F] border-l border-[#272734] p-4 overflow-y-auto shrink-0">
+            <div class="flex items-center justify-between mb-4">
+              <h3 class="text-sm font-bold text-white">Conversation Details</h3>
+              <button onclick="toggleInfoDrawer()" class="p-1.5 rounded-lg text-[#A1A1AA] hover:text-white hover:bg-[#272734]">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+                </svg>
+              </button>
+            </div>
+            <div id="chat-info-content" class="space-y-5">
+              <!-- Populated dynamically -->
+            </div>
+          </aside>
+        </div>
+
+        <!-- Pending Attachment Preview Bar (Image thumbnail or Document chip) -->
+        <div id="attachment-preview-bar" class="hidden px-4 py-2.5 bg-[#12121A] border-t border-[#272734] shrink-0">
+          <div class="max-w-5xl mx-auto flex items-center justify-between gap-3 bg-[#17171F] border border-[#8B5CF6]/50 rounded-2xl p-2.5">
+            <div id="attachment-preview-content" class="flex items-center gap-3 min-w-0">
+              <!-- Populated dynamically with thumbnail or document card -->
+            </div>
+            <button type="button" onclick="clearPendingAttachment()" title="Remove Attachment"
+              class="p-1.5 rounded-xl bg-[#272734] hover:bg-red-500/20 text-[#A1A1AA] hover:text-red-400 transition shrink-0">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        <!-- Message Input Footer with Image & Document Pickers -->
+        <footer class="p-3 sm:p-4 bg-[#17171F] border-t border-[#272734] shrink-0">
+          <form id="message-form" onsubmit="handleSendMessage(event)" class="flex items-center gap-2 max-w-5xl mx-auto">
+            <!-- Hidden File Inputs -->
+            <input id="chat-image-input" type="file" accept="image/*" onchange="handleChatFileSelected(event, 'image')" class="hidden" />
+            <input id="chat-doc-input" type="file" accept=".pdf,.doc,.docx,.txt,.csv,.xls,.xlsx,.ppt,.pptx,.zip,.json,.md" onchange="handleChatFileSelected(event, 'document')" class="hidden" />
+
+            <!-- Attach Image Button -->
+            <button type="button" onclick="document.getElementById('chat-image-input').click()" title="Send Image"
+              class="p-3 rounded-2xl bg-[#0B0B0F] hover:bg-[#272734] border border-[#272734] text-[#8B5CF6] hover:text-white transition shrink-0 cursor-pointer">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+              </svg>
+            </button>
+
+            <!-- Attach Document Button -->
+            <button type="button" onclick="document.getElementById('chat-doc-input').click()" title="Send Document (PDF, DOC, TXT, CSV, ZIP...)"
+              class="p-3 rounded-2xl bg-[#0B0B0F] hover:bg-[#272734] border border-[#272734] text-[#A1A1AA] hover:text-white transition shrink-0 cursor-pointer">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M15.172 7l-6.586 6.586a2 2 0 102.828 2.828l6.414-6.586a4 4 0 00-5.656-5.656l-6.415 6.585a6 6 0 108.486 8.486L20.5 13" />
+              </svg>
+            </button>
+
+            <input id="message-input" type="text" autocomplete="off" oninput="broadcastTyping()" placeholder="Type a message or caption..."
+              class="flex-1 min-w-0 px-4 py-3 rounded-2xl bg-[#0B0B0F] border border-[#272734] text-sm text-white placeholder-[#A1A1AA] focus:outline-none focus:border-[#8B5CF6] transition" />
+            <button type="submit"
+              class="px-4 sm:px-5 py-3 rounded-2xl bg-gradient-to-r from-[#8B5CF6] to-[#6D28D9] hover:opacity-95 text-white font-semibold text-sm flex items-center gap-2 shadow-lg shadow-[#8B5CF6]/20 transition shrink-0 cursor-pointer">
+              <span class="hidden sm:inline">Send</span>
+              <svg class="w-4 h-4 rotate-90" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8" />
+              </svg>
+            </button>
+          </form>
+        </footer>
+      </div>
+
+      <!-- VIEW C: PROTECTED ADMIN DASHBOARD -->
+      <div id="admin-dashboard-view" class="hidden flex-1 flex flex-col h-full overflow-y-auto bg-[#0B0B0F]">
+        <!-- Admin Header -->
+        <header class="px-5 py-4 bg-[#17171F] border-b border-[#272734] flex flex-wrap items-center justify-between gap-3 sticky top-0 z-20">
+          <div class="flex items-center gap-3">
+            <button onclick="closeAdminView()" class="p-2 rounded-xl bg-[#0B0B0F] hover:bg-[#272734] border border-[#272734] text-[#A1A1AA] hover:text-white transition" title="Back to Chats">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M10 19l-7-7m0 0l7-7m-7 7h18" />
+              </svg>
+            </button>
+            <div>
+              <div class="flex items-center gap-2">
+                <h2 class="text-lg font-extrabold text-white">Admin Control Center</h2>
+                <span class="px-2 py-0.5 text-[10px] font-bold uppercase rounded-full bg-[#8B5CF6]/20 text-[#8B5CF6] border border-[#8B5CF6]/30">Protected Role</span>
+              </div>
+              <p class="text-xs text-[#A1A1AA]">Manage users, monitor conversations, and moderate platform activity</p>
+            </div>
+          </div>
+
+          <button onclick="resetDemoData()" class="px-3.5 py-2 rounded-xl bg-[#272734] hover:bg-red-500/20 hover:text-red-300 text-xs font-semibold text-[#A1A1AA] transition">
+            Reset Default Demo Data
+          </button>
+        </header>
+
+        <div class="p-5 sm:p-6 space-y-6 max-w-6xl w-full mx-auto">
+          <!-- Platform Overview Metrics -->
+          <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+            <div class="bg-[#17171F] border border-[#272734] rounded-2xl p-4">
+              <div class="text-xs font-medium text-[#A1A1AA] mb-1">Registered Users</div>
+              <div id="stat-total-users" class="text-2xl font-extrabold text-white">0</div>
+              <div class="text-[11px] text-[#8B5CF6] mt-1">All platform accounts</div>
+            </div>
+            <div class="bg-[#17171F] border border-[#272734] rounded-2xl p-4">
+              <div class="text-xs font-medium text-[#A1A1AA] mb-1">Active Accounts</div>
+              <div id="stat-active-users" class="text-2xl font-extrabold text-emerald-400">0</div>
+              <div class="text-[11px] text-[#A1A1AA] mt-1">Permitted to log in</div>
+            </div>
+            <div class="bg-[#17171F] border border-[#272734] rounded-2xl p-4">
+              <div class="text-xs font-medium text-[#A1A1AA] mb-1">Conversations</div>
+              <div id="stat-total-convos" class="text-2xl font-extrabold text-white">0</div>
+              <div class="text-[11px] text-[#A1A1AA] mt-1">Private &amp; Group rooms</div>
+            </div>
+            <div class="bg-[#17171F] border border-[#272734] rounded-2xl p-4">
+              <div class="text-xs font-medium text-[#A1A1AA] mb-1">Total Messages</div>
+              <div id="stat-total-messages" class="text-2xl font-extrabold text-[#8B5CF6]">0</div>
+              <div class="text-[11px] text-[#A1A1AA] mt-1">Persisted in real time</div>
+            </div>
+          </div>
+
+          <!-- User Management Table -->
+          <section class="bg-[#17171F] border border-[#272734] rounded-2xl overflow-hidden">
+            <div class="px-5 py-4 border-b border-[#272734] flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 class="text-base font-bold text-white">Registered User Accounts</h3>
+                <p class="text-xs text-[#A1A1AA]">Promote/demote roles or activate/deactivate user access</p>
+              </div>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse">
+                <thead>
+                  <tr class="border-b border-[#272734] text-[11px] font-semibold uppercase tracking-wider text-[#A1A1AA] bg-[#0B0B0F]/50">
+                    <th class="py-3 px-4">User &amp; Phone</th>
+                    <th class="py-3 px-4">Password</th>
+                    <th class="py-3 px-4">Role</th>
+                    <th class="py-3 px-4">Status</th>
+                    <th class="py-3 px-4 text-right">Moderation Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="admin-users-tbody" class="divide-y divide-[#272734]/60 text-sm">
+                  <!-- Populated via JS -->
+                </tbody>
+              </table>
+            </div>
+          </section>
+
+          <!-- Conversation & Message Moderation Monitor -->
+          <section class="bg-[#17171F] border border-[#272734] rounded-2xl overflow-hidden">
+            <div class="px-5 py-4 border-b border-[#272734]">
+              <h3 class="text-base font-bold text-white">Conversations &amp; Message Moderation</h3>
+              <p class="text-xs text-[#A1A1AA]">Inspect active rooms and moderate individual messages if needed</p>
+            </div>
+            <div id="admin-conversations-list" class="divide-y divide-[#272734]/60">
+              <!-- Populated via JS -->
+            </div>
+          </section>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <!-- ==================== MODALS ==================== -->
+
+  <!-- Modal 1: New Private Chat Picker -->
+  <div id="new-private-modal" class="fixed inset-0 z-40 hidden items-center justify-center bg-black/75 backdrop-blur-sm p-4">
+    <div class="bg-[#17171F] border border-[#272734] rounded-3xl max-w-md w-full p-6 shadow-2xl">
+      <div class="flex items-center justify-between mb-4">
+        <h3 class="text-lg font-bold text-white">New Private Chat</h3>
+        <button onclick="closeModal('new-private-modal')" class="p-1.5 rounded-xl text-[#A1A1AA] hover:text-white hover:bg-[#272734]">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+      <div class="flex items-center justify-between gap-2 mb-4">
+        <p class="text-xs text-[#A1A1AA]">Select a contact or add a new phone number:</p>
+        <button type="button" onclick="closeModal('new-private-modal'); openAddNumberModal();"
+          class="px-2.5 py-1.5 rounded-xl bg-[#8B5CF6]/15 hover:bg-[#8B5CF6]/25 text-[#8B5CF6] text-xs font-semibold transition shrink-0">
+          + Add Number
+        </button>
+      </div>
+      <div id="private-user-picker-list" class="space-y-2 max-h-72 overflow-y-auto pr-1">
+        <!-- Populated dynamically -->
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal 1B: Add New Phone Number / Contact -->
+  <div id="add-number-modal" class="fixed inset-0 z-40 hidden items-center justify-center bg-black/75 backdrop-blur-sm p-4">
+    <div class="bg-[#17171F] border border-[#272734] rounded-3xl max-w-md w-full p-6 shadow-2xl">
+      <div class="flex items-center justify-between mb-4">
+        <div class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-xl bg-emerald-500/15 text-emerald-400 flex items-center justify-center">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M3 5a2 2 0 012-2h3.28a1 1 0 01.948.684l1.498 4.493a1 1 0 01-.502 1.21l-2.257 1.13a11.042 11.042 0 005.516 5.516l1.13-2.257a1 1 0 011.21-.502l4.493 1.498a1 1 0 01.684.949V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z" />
+            </svg>
+          </div>
+          <h3 class="text-lg font-bold text-white">Add New Number</h3>
+        </div>
+        <button onclick="closeModal('add-number-modal')" class="p-1.5 rounded-xl text-[#A1A1AA] hover:text-white hover:bg-[#272734]">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+      <p class="text-xs text-[#A1A1AA] mb-4">Save a new contact by phone number and start chatting immediately.</p>
+      <form onsubmit="handleAddNewNumber(event)" class="space-y-4">
+        <div>
+          <label class="block text-xs font-semibold uppercase tracking-wider text-[#A1A1AA] mb-1.5">Contact Name</label>
+          <input id="new-contact-name" type="text" required placeholder="e.g., Rohan Sharma"
+            class="w-full px-4 py-2.5 rounded-xl bg-[#0B0B0F] border border-[#272734] text-sm text-white placeholder-[#A1A1AA]/50 focus:outline-none focus:border-[#8B5CF6]" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold uppercase tracking-wider text-[#A1A1AA] mb-1.5">Phone Number</label>
+          <input id="new-contact-phone" type="tel" required placeholder="+91 98765 43219"
+            class="w-full px-4 py-2.5 rounded-xl bg-[#0B0B0F] border border-[#272734] text-sm text-white placeholder-[#A1A1AA]/50 focus:outline-none focus:border-[#8B5CF6]" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold uppercase tracking-wider text-[#A1A1AA] mb-1.5">Email Address (Optional)</label>
+          <input id="new-contact-email" type="email" placeholder="Auto-generated if left blank"
+            class="w-full px-4 py-2.5 rounded-xl bg-[#0B0B0F] border border-[#272734] text-sm text-white placeholder-[#A1A1AA]/50 focus:outline-none focus:border-[#8B5CF6]" />
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" onclick="closeModal('add-number-modal')" class="px-4 py-2.5 rounded-xl bg-[#272734] hover:bg-[#323242] text-sm font-medium text-white">Cancel</button>
+          <button type="submit" class="px-5 py-2.5 rounded-xl bg-[#8B5CF6] hover:bg-[#7C3AED] text-sm font-semibold text-white">Save &amp; Start Chat</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal 2: Create Group Chat -->
+  <div id="create-group-modal" class="fixed inset-0 z-40 hidden items-center justify-center bg-black/75 backdrop-blur-sm p-4">
+    <div class="bg-[#17171F] border border-[#272734] rounded-3xl max-w-md w-full p-6 shadow-2xl">
+      <div class="flex items-center justify-between mb-4">
+        <h3 class="text-lg font-bold text-white">Create Group Conversation</h3>
+        <button onclick="closeModal('create-group-modal')" class="p-1.5 rounded-xl text-[#A1A1AA] hover:text-white hover:bg-[#272734]">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+      <form onsubmit="handleCreateGroup(event)" class="space-y-4">
+        <div>
+          <label class="block text-xs font-semibold uppercase tracking-wider text-[#A1A1AA] mb-1.5">Group Name</label>
+          <input id="group-name-input" type="text" required placeholder="e.g., Product Launch Team"
+            class="w-full px-4 py-2.5 rounded-xl bg-[#0B0B0F] border border-[#272734] text-sm text-white placeholder-[#A1A1AA]/50 focus:outline-none focus:border-[#8B5CF6]" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold uppercase tracking-wider text-[#A1A1AA] mb-1.5">Add Participants</label>
+          <div id="group-member-checkboxes" class="space-y-2 max-h-52 overflow-y-auto p-2 rounded-2xl bg-[#0B0B0F] border border-[#272734]">
+            <!-- Populated dynamically -->
+          </div>
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" onclick="closeModal('create-group-modal')" class="px-4 py-2.5 rounded-xl bg-[#272734] hover:bg-[#323242] text-sm font-medium text-white">Cancel</button>
+          <button type="submit" class="px-5 py-2.5 rounded-xl bg-[#8B5CF6] hover:bg-[#7C3AED] text-sm font-semibold text-white">Create Group</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal 3: User Profile Settings (Includes Profile Image Upload & Phone Number) -->
+  <div id="profile-modal" class="fixed inset-0 z-40 hidden items-center justify-center bg-black/75 backdrop-blur-sm p-4">
+    <div class="bg-[#17171F] border border-[#272734] rounded-3xl max-w-md w-full p-6 shadow-2xl max-h-[92vh] overflow-y-auto">
+      <div class="flex items-center justify-between mb-4">
+        <h3 class="text-lg font-bold text-white">Edit Profile &amp; Photo</h3>
+        <button onclick="closeModal('profile-modal')" class="p-1.5 rounded-xl text-[#A1A1AA] hover:text-white hover:bg-[#272734]">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+      <form onsubmit="handleSaveProfile(event)" class="space-y-4">
+        <!-- Profile Picture Upload & Preview Card -->
+        <div class="flex items-center gap-4 p-3.5 rounded-2xl bg-[#0B0B0F] border border-[#272734]">
+          <div id="profile-preview-avatar" class="w-16 h-16 rounded-full flex items-center justify-center font-bold text-lg text-white shrink-0 overflow-hidden ring-2 ring-[#8B5CF6]/40"></div>
+          <div class="min-w-0 flex-1">
+            <div id="profile-preview-email" class="text-xs text-[#A1A1AA] truncate">user@quickchat.app</div>
+            <div id="profile-preview-role" class="text-xs font-semibold text-[#8B5CF6] mt-0.5 mb-2">Role: User</div>
+            <div class="flex flex-wrap items-center gap-2">
+              <label class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#8B5CF6] hover:bg-[#7C3AED] text-xs font-semibold text-white cursor-pointer transition">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z" />
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z" />
+                </svg>
+                <span>Change Photo</span>
+                <input id="profile-photo-input" type="file" accept="image/*" onchange="handleProfilePhotoUpload(event)" class="hidden" />
+              </label>
+              <button type="button" id="remove-photo-btn" onclick="handleRemoveProfilePhoto()"
+                class="hidden px-2.5 py-1.5 rounded-xl bg-[#272734] hover:bg-red-500/20 text-xs font-medium text-[#A1A1AA] hover:text-red-300 transition">
+                Remove
+              </button>
+            </div>
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold uppercase tracking-wider text-[#A1A1AA] mb-1.5">Display Name</label>
+          <input id="profile-name-input" type="text" required
+            class="w-full px-4 py-2.5 rounded-xl bg-[#0B0B0F] border border-[#272734] text-sm text-white focus:outline-none focus:border-[#8B5CF6]" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold uppercase tracking-wider text-[#A1A1AA] mb-1.5">Phone Number</label>
+          <input id="profile-phone-input" type="tel" required placeholder="+91 98765 43210"
+            class="w-full px-4 py-2.5 rounded-xl bg-[#0B0B0F] border border-[#272734] text-sm text-white focus:outline-none focus:border-[#8B5CF6]" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold uppercase tracking-wider text-[#A1A1AA] mb-1.5">Status / Bio</label>
+          <input id="profile-bio-input" type="text" maxlength="80" placeholder="What's on your mind?"
+            class="w-full px-4 py-2.5 rounded-xl bg-[#0B0B0F] border border-[#272734] text-sm text-white focus:outline-none focus:border-[#8B5CF6]" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold uppercase tracking-wider text-[#A1A1AA] mb-1.5">Fallback Avatar Color</label>
+          <div id="avatar-color-picker" class="flex items-center gap-2.5">
+            <!-- Color swatches injected via JS -->
+          </div>
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" onclick="closeModal('profile-modal')" class="px-4 py-2.5 rounded-xl bg-[#272734] hover:bg-[#323242] text-sm font-medium text-white">Cancel</button>
+          <button type="submit" class="px-5 py-2.5 rounded-xl bg-[#8B5CF6] hover:bg-[#7C3AED] text-sm font-semibold text-white">Save Changes</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal 4: Full-Screen Image Lightbox Preview -->
+  <div id="image-lightbox-modal" onclick="closeModal('image-lightbox-modal')" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/90 backdrop-blur-md p-4">
+    <div onclick="event.stopPropagation()" class="relative max-w-4xl max-h-[90vh] flex flex-col items-center">
+      <div class="w-full flex items-center justify-between gap-4 mb-3 px-2">
+        <span id="lightbox-caption" class="text-sm font-medium text-white truncate">Image Preview</span>
+        <div class="flex items-center gap-2 shrink-0">
+          <a id="lightbox-download-link" href="#" download="quickchat-image.png"
+            class="px-3 py-1.5 rounded-xl bg-[#8B5CF6] hover:bg-[#7C3AED] text-xs font-semibold text-white transition">
+            Download
+          </a>
+          <button onclick="closeModal('image-lightbox-modal')" class="p-2 rounded-xl bg-[#17171F] hover:bg-[#272734] text-white">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+            </svg>
+          </button>
+        </div>
+      </div>
+      <img id="lightbox-img" src="" alt="Full preview" class="max-h-[80vh] max-w-full rounded-2xl border border-[#272734] shadow-2xl object-contain" />
+    </div>
+  </div>
+
+  <!-- ==================== JAVASCRIPT APPLICATION LOGIC ==================== -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getFirestore, doc, setDoc, updateDoc, deleteDoc, onSnapshot, collection, getDocs } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    /**
+     * Quick Chat — Live Cloud Real-Time Messaging Web Application
+     * Architecture:
+     * - Cloud Persistence & Real-Time Listeners via Firestore (`onSnapshot` on `/artifacts/{appId}/public/data/...`)
+     * - Firebase Auth (`signInWithCustomToken` / `signInAnonymously`) initialized before any Firestore operation
+     * - Normalized phone-number matching so messages sent to an added number automatically link when that person registers/logs in
+     * - Graceful in-memory + BroadcastChannel fallback if cloud config is absent
+     */
+
+    const appId = typeof __app_id !== 'undefined' ? __app_id : 'quickchat-live-app';
+    const rawFirebaseConfig = typeof __firebase_config !== 'undefined' ? __firebase_config : null;
+    const initialAuthToken = typeof __initial_auth_token !== 'undefined' ? __initial_auth_token : null;
+
+    const AVATAR_COLORS = ['#8B5CF6', '#6D28D9', '#EC4899', '#10B981', '#3B82F6', '#F59E0B'];
+
+    // BroadcastChannel for ultra-fast typing indicators & local tab fallback
+    const realtimeChannel = ('BroadcastChannel' in window)
+      ? new BroadcastChannel('quickchat_realtime_channel')
+      : null;
+
+    // Firebase Instances
+    let firebaseApp = null;
+    let auth = null;
+    let db = null;
+    let firebaseAuthUser = null;
+    let isCloudReady = false;
+
+    // Live Synchronized In-Memory Store (Updated via Firestore onSnapshot)
+    let liveState = {
+      users: [],
+      conversations: []
+    };
+
+    // Application UI State
+    let currentUserId = null;
+    let activeConversationId = null;
+    let chatFilter = 'all'; // 'all' | 'private' | 'group'
+    let isAdminViewOpen = false;
+    let selectedProfileColor = AVATAR_COLORS[0];
+    let pendingProfilePhotoDataUrl = null;
+    let pendingRegAvatarDataUrl = null;
+    let pendingAttachment = null; // { kind: 'image'|'document', name, size, mimeType, dataUrl }
+    let typingTimeout = null;
+
+    // Normalize phone numbers to digits-only for reliable cross-device matching
+    function normalizePhone(phone) {
+      if (!phone) return '';
+      return String(phone).replace(/\D/g, '');
+    }
+
+    // Seed Data Factory
+    function getDefaultSeedData() {
+      const now = Date.now();
+      return {
+        users: [
+          {
+            id: 'u_admin',
+            name: 'Aria Vance (Admin)',
+            email: 'admin@quickchat.app',
+            phone: '+91 98765 43210',
+            normalizedPhone: '919876543210',
+            password: 'Admin@123',
+            role: 'admin',
+            active: true,
+            online: true,
+            bio: 'Platform Administrator · Keeping Quick Chat fast & safe',
+            color: '#8B5CF6',
+            avatarUrl: null
+          },
+          {
+            id: 'u_maya',
+            name: 'Maya Lin',
+            email: 'maya@quickchat.app',
+            phone: '+91 91234 56789',
+            normalizedPhone: '919123456789',
+            password: 'User@123',
+            role: 'user',
+            active: true,
+            online: true,
+            bio: 'Product Designer · Building clean dark UIs',
+            color: '#6D28D9',
+            avatarUrl: null
+          },
+          {
+            id: 'u_liam',
+            name: 'Liam O’Connor',
+            email: 'liam@quickchat.app',
+            phone: '+91 99887 76655',
+            normalizedPhone: '919988776655',
+            password: 'User@123',
+            role: 'user',
+            active: true,
+            online: true,
+            bio: 'Full-Stack Engineer · Cloud & Real-Time Sync',
+            color: '#3B82F6',
+            avatarUrl: null
+          },
+          {
+            id: 'u_zara',
+            name: 'Zara Patel',
+            email: 'zara@quickchat.app',
+            phone: '+91 90011 22334',
+            normalizedPhone: '919001122334',
+            password: 'User@123',
+            role: 'user',
+            active: true,
+            online: false,
+            bio: 'QA Lead · Testing every edge case',
+            color: '#EC4899',
+            avatarUrl: null
+          }
+        ],
+        conversations: [
+          {
+            id: 'c_group_general',
+            type: 'group',
+            name: 'Quick Chat Core Team',
+            members: ['u_admin', 'u_maya', 'u_liam', 'u_zara'],
+            createdBy: 'u_admin',
+            messages: [
+              {
+                id: 'm_101',
+                senderId: 'u_admin',
+                text: 'Welcome to Quick Chat Live! Messages now sync across devices in real time.',
+                timestamp: now - 1000 * 60 * 45
+              },
+              {
+                id: 'm_102',
+                senderId: 'u_maya',
+                text: 'Loving the #8B5CF6 purple and #0B0B0F dark palette. You can share images and documents live too!',
+                timestamp: now - 1000 * 60 * 32
+              },
+              {
+                id: 'm_103',
+                senderId: 'u_liam',
+                text: 'Add any phone number with "+ Number", send a message, and log in with that number on another device!',
+                timestamp: now - 1000 * 60 * 14
+              }
+            ]
+          },
+          {
+            id: 'c_priv_admin_maya',
+            type: 'private',
+            name: '',
+            members: ['u_admin', 'u_maya'],
+            createdBy: 'u_admin',
+            messages: [
+              {
+                id: 'm_201',
+                senderId: 'u_maya',
+                text: 'Hey Aria! Just finished reviewing the custom chat bubble SVG logo.',
+                timestamp: now - 1000 * 60 * 25
+              },
+              {
+                id: 'm_202',
+                senderId: 'u_admin',
+                text: 'Looks awesome Maya! Let me know if you need any admin permissions adjusted.',
+                timestamp: now - 1000 * 60 * 20
+              }
+            ]
+          },
+          {
+            id: 'c_priv_maya_liam',
+            type: 'private',
+            name: '',
+            members: ['u_maya', 'u_liam'],
+            createdBy: 'u_maya',
+            messages: [
+              {
+                id: 'm_301',
+                senderId: 'u_liam',
+                text: 'Hey Maya, are we ready for the live cross-device demo today?',
+                timestamp: now - 1000 * 60 * 10
+              }
+            ]
+          }
+        ]
+      };
+    }
+
+    // Helper references for strict Firestore paths (Rule 1)
+    function usersColRef() {
+      return collection(db, 'artifacts', appId, 'public', 'data', 'qc_users');
+    }
+    function userDocRef(userId) {
+      return doc(db, 'artifacts', appId, 'public', 'data', 'qc_users', userId);
+    }
+    function convosColRef() {
+      return collection(db, 'artifacts', appId, 'public', 'data', 'qc_conversations');
+    }
+    function convoDocRef(convoId) {
+      return doc(db, 'artifacts', appId, 'public', 'data', 'qc_conversations', convoId);
+    }
+
+    function updateCloudStatusUI(connected, label) {
+      const authBadge = document.getElementById('auth-cloud-status');
+      const sidebarBadge = document.getElementById('sidebar-cloud-status');
+      if (authBadge) {
+        authBadge.innerHTML = connected
+          ? `<span class="w-2 h-2 rounded-full bg-emerald-400"></span><span class="text-emerald-300">${escapeHTML(label)}</span>`
+          : `<span class="w-2 h-2 rounded-full bg-amber-400"></span><span class="text-amber-300">${escapeHTML(label)}</span>`;
+      }
+      if (sidebarBadge) {
+        sidebarBadge.innerHTML = connected
+          ? `<span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span><span class="text-emerald-400">${escapeHTML(label)}</span>`
+          : `<span class="w-1.5 h-1.5 rounded-full bg-amber-400"></span><span class="text-amber-400">${escapeHTML(label)}</span>`;
+      }
+    }
+
+    // Cloud Write Helpers (Guarded by Rule 3: Auth before queries)
+    async function persistUserRecord(userObj) {
+      const idx = liveState.users.findIndex(u => u.id === userObj.id);
+      if (idx >= 0) liveState.users[idx] = userObj;
+      else liveState.users.push(userObj);
+
+      if (isCloudReady && firebaseAuthUser && db) {
+        try {
+          await setDoc(userDocRef(userObj.id), userObj);
+        } catch (err) {
+          console.error('Cloud user write failed:', err);
+          showToast('Cloud sync warning: could not save user update.', 'error');
+        }
+      } else if (realtimeChannel) {
+        realtimeChannel.postMessage({ type: 'LOCAL_STATE_SYNC', state: liveState });
+      }
+    }
+
+    async function persistConversationRecord(convoObj) {
+      const idx = liveState.conversations.findIndex(c => c.id === convoObj.id);
+      if (idx >= 0) liveState.conversations[idx] = convoObj;
+      else liveState.conversations.push(convoObj);
+
+      if (isCloudReady && firebaseAuthUser && db) {
+        try {
+          await setDoc(convoDocRef(convoObj.id), convoObj);
+        } catch (err) {
+          console.error('Cloud conversation write failed:', err);
+          showToast('Message size too large for cloud sync (max 900 KB).', 'error');
+        }
+      } else if (realtimeChannel) {
+        realtimeChannel.postMessage({ type: 'LOCAL_STATE_SYNC', state: liveState });
+      }
+    }
+
+    // Initialize Firebase Auth & Real-Time Firestore Listeners
+    async function initCloudSync() {
+      const seed = getDefaultSeedData();
+      liveState = seed;
+
+      if (!rawFirebaseConfig) {
+        updateCloudStatusUI(false, 'Local Multi-Tab Mode');
+        return;
+      }
+
+      try {
+        const parsedConfig = typeof rawFirebaseConfig === 'string'
+          ? JSON.parse(rawFirebaseConfig)
+          : rawFirebaseConfig;
+
+        firebaseApp = initializeApp(parsedConfig);
+        auth = getAuth(firebaseApp);
+        db = getFirestore(firebaseApp);
+
+        // Rule 3: Authenticate FIRST before any Firestore operation
+        if (initialAuthToken) {
+          await signInWithCustomToken(auth, initialAuthToken);
+        } else {
+          await signInAnonymously(auth);
+        }
+
+        firebaseAuthUser = auth.currentUser;
+        onAuthStateChanged(auth, (u) => {
+          firebaseAuthUser = u;
+        });
+
+        if (!firebaseAuthUser) {
+          updateCloudStatusUI(false, 'Local Multi-Tab Mode');
+          return;
+        }
+
+        // Seed initial demo users & conversations into Firestore if collection is empty
+        const existingUsersSnap = await getDocs(usersColRef());
+        if (existingUsersSnap.empty) {
+          for (const u of seed.users) {
+            await setDoc(userDocRef(u.id), u);
+          }
+          const existingConvosSnap = await getDocs(convosColRef());
+          if (existingConvosSnap.empty) {
+            for (const c of seed.conversations) {
+              await setDoc(convoDocRef(c.id), c);
+            }
+          }
+        }
+
+        // Rule 2: Simple collection() queries + mandatory error callbacks on onSnapshot
+        onSnapshot(
+          usersColRef(),
+          (snapshot) => {
+            const fetchedUsers = [];
+            snapshot.forEach((docSnap) => {
+              fetchedUsers.push(docSnap.data());
+            });
+            if (fetchedUsers.length > 0) {
+              liveState.users = fetchedUsers;
+            }
+            if (currentUserId) renderAll();
+          },
+          (error) => {
+            console.error('Users listener error:', error);
+            updateCloudStatusUI(false, 'Sync Interrupted');
+          }
+        );
+
+        onSnapshot(
+          convosColRef(),
+          (snapshot) => {
+            const fetchedConvos = [];
+            snapshot.forEach((docSnap) => {
+              fetchedConvos.push(docSnap.data());
+            });
+            liveState.conversations = fetchedConvos;
+            if (currentUserId) {
+              renderConversationList();
+              if (activeConversationId && !isAdminViewOpen) {
+                const activeConvo = liveState.conversations.find(
+                  c => c.id === activeConversationId && c.members.includes(currentUserId)
+                );
+                if (activeConvo) {
+                  renderActiveConversation(activeConvo);
+                  const msgContainer = document.getElementById('messages-container');
+                  if (msgContainer) msgContainer.scrollTop = msgContainer.scrollHeight;
+                }
+              } else if (isAdminViewOpen) {
+                renderAdminDashboard();
+              }
+            }
+          },
+          (error) => {
+            console.error('Conversations listener error:', error);
+            updateCloudStatusUI(false, 'Sync Interrupted');
+          }
+        );
+
+        isCloudReady = true;
+        updateCloudStatusUI(true, 'Live Cloud Connected');
+      } catch (err) {
+        console.error('Firebase initialization fallback:', err);
+        isCloudReady = false;
+        updateCloudStatusUI(false, 'Local Multi-Tab Mode');
+      }
+    }
+
+    function getDB() {
+      return liveState;
+    }
+
+    // Utilities
+    function getInitials(name) {
+      if (!name) return '?';
+      const cleaned = name.replace(/\(.*?\)/g, '').trim();
+      const parts = cleaned.split(/\s+/);
+      if (parts.length === 1) return parts[0].substring(0, 2).toUpperCase();
+      return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+    }
+
+    function formatTime(ts) {
+      const date = new Date(ts);
+      return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    }
+
+    function formatFileSize(bytes) {
+      if (!bytes || bytes < 1024) return (bytes || 0) + ' B';
+      if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+      return (bytes / (1024 * 1024)).toFixed(2) + ' MB';
+    }
+
+    function escapeHTML(str) {
+      if (str === null || str === undefined) return '';
+      const div = document.createElement('div');
+      div.textContent = String(str);
+      return div.innerHTML;
+    }
+
+    function renderAvatarInner(userOrMeta) {
+      if (userOrMeta && userOrMeta.avatarUrl) {
+        return `<img src="${userOrMeta.avatarUrl}" alt="${escapeHTML(userOrMeta.name || userOrMeta.title || 'Avatar')}" class="w-full h-full object-cover rounded-full" />`;
+      }
+      return escapeHTML(userOrMeta.initials || getInitials(userOrMeta.name || userOrMeta.title || '?'));
+    }
+
+    // Resize uploaded image via HTML5 Canvas so Firestore 1MB document limit is respected
+    function compressImageFile(file, maxDimension = 420, quality = 0.80) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          const img = new Image();
+          img.onload = () => {
+            let { width, height } = img;
+            if (width > maxDimension || height > maxDimension) {
+              if (width > height) {
+                height = Math.round((height * maxDimension) / width);
+                width = maxDimension;
+              } else {
+                width = Math.round((width * maxDimension) / height);
+                height = maxDimension;
+              }
+            }
+            const canvas = document.createElement('canvas');
+            canvas.width = width;
+            canvas.height = height;
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(img, 0, 0, width, height);
+            resolve(canvas.toDataURL('image/jpeg', quality));
+          };
+          img.onerror = reject;
+          img.src = e.target.result;
+        };
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+    }
+
+    // Toast Feedback (Non-blocking alternative to alert)
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toast-container');
+      const toast = document.createElement('div');
+      const colors = {
+        info: 'bg-[#17171F] border-[#8B5CF6] text-white',
+        success: 'bg-[#17171F] border-emerald-500 text-emerald-300',
+        error: 'bg-[#17171F] border-red-500 text-red-300'
+      };
+      toast.className = `pointer-events-auto px-4 py-3 rounded-2xl border shadow-xl text-xs font-medium flex items-center justify-between gap-3 transition-all duration-300 ${colors[type] || colors.info}`;
+      toast.innerHTML = `<span>${escapeHTML(message)}</span>`;
+      container.appendChild(toast);
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transform = 'translateY(-6px)';
+        setTimeout(() => toast.remove(), 300);
+      }, 3400);
+    }
+
+    // Custom Confirmation Dialog (Replaces native confirm())
+    function showConfirmDialog(title, message, onConfirm) {
+      const modal = document.getElementById('confirm-modal');
+      document.getElementById('confirm-title').textContent = title;
+      document.getElementById('confirm-message').textContent = message;
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+
+      const cancelBtn = document.getElementById('confirm-cancel-btn');
+      const okBtn = document.getElementById('confirm-ok-btn');
+
+      const cleanup = () => {
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+        cancelBtn.onclick = null;
+        okBtn.onclick = null;
+      };
+
+      cancelBtn.onclick = cleanup;
+      okBtn.onclick = () => {
+        cleanup();
+        onConfirm();
+      };
+    }
+
+    // ==================== AUTHENTICATION & PHONE-NUMBER CLAIMING ====================
+
+    function switchAuthTab(tab) {
+      const loginForm = document.getElementById('login-form');
+      const regForm = document.getElementById('register-form');
+      const tabLogin = document.getElementById('tab-login');
+      const tabReg = document.getElementById('tab-register');
+
+      if (tab === 'login') {
+        loginForm.classList.remove('hidden');
+        regForm.classList.add('hidden');
+        tabLogin.className = 'py-2.5 text-sm font-semibold rounded-xl bg-[#8B5CF6] text-white transition';
+        tabReg.className = 'py-2.5 text-sm font-semibold rounded-xl text-[#A1A1AA] hover:text-white transition';
+      } else {
+        loginForm.classList.add('hidden');
+        regForm.classList.remove('hidden');
+        tabReg.className = 'py-2.5 text-sm font-semibold rounded-xl bg-[#8B5CF6] text-white transition';
+        tabLogin.className = 'py-2.5 text-sm font-semibold rounded-xl text-[#A1A1AA] hover:text-white transition';
+      }
+    }
+
+    function fillCredentials(email, password) {
+      switchAuthTab('login');
+      document.getElementById('login-email').value = email;
+      document.getElementById('login-password').value = password;
+      showToast(`Filled credentials for ${email}. Click "Sign In to Quick Chat".`, 'info');
+    }
+
+    async function handleLogin(e) {
+      e.preventDefault();
+      const identifier = document.getElementById('login-email').value.trim();
+      const lowerId = identifier.toLowerCase();
+      const normPhone = normalizePhone(identifier);
+      const password = document.getElementById('login-password').value;
+
+      const dbState = getDB();
+      // Allow login by either Email OR Phone Number!
+      const user = dbState.users.find(u =>
+        ((u.email && u.email.toLowerCase() === lowerId) ||
+          (normPhone.length >= 6 && normalizePhone(u.phone) === normPhone)) &&
+        u.password === password
+      );
+
+      if (!user) {
+        showToast('Invalid credentials. Check email/phone & password or create an account!', 'error');
+        return;
+      }
+      if (!user.active) {
+        showToast('This account has been deactivated by an administrator.', 'error');
+        return;
+      }
+
+      await loginUser(user.id);
+    }
+
+    async function quickDemoLogin(email) {
+      const dbState = getDB();
+      const user = dbState.users.find(u => u.email.toLowerCase() === email.toLowerCase());
+      if (!user) return;
+      if (!user.active) {
+        showToast('This demo account is currently deactivated.', 'error');
+        return;
+      }
+      await loginUser(user.id);
+    }
+
+    async function handleRegAvatarChange(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      try {
+        const dataUrl = await compressImageFile(file, 220, 0.82);
+        pendingRegAvatarDataUrl = dataUrl;
+        const preview = document.getElementById('reg-avatar-preview');
+        preview.innerHTML = `<img src="${dataUrl}" alt="Preview" class="w-full h-full object-cover" />`;
+      } catch (err) {
+        showToast('Could not read selected image file.', 'error');
+      }
+    }
+
+    async function handleRegister(e) {
+      e.preventDefault();
+      const name = document.getElementById('reg-name').value.trim();
+      const email = document.getElementById('reg-email').value.trim().toLowerCase();
+      const phone = document.getElementById('reg-phone').value.trim();
+      const password = document.getElementById('reg-password').value;
+      const normPhone = normalizePhone(phone);
+
+      if (!name || !email || !phone || !password) return;
+
+      const dbState = getDB();
+
+      // Check if someone already added this phone number via "+ Number" and sent messages to it!
+      const invitedPlaceholder = dbState.users.find(
+        u => u.isInvitedContact && normPhone.length >= 6 && normalizePhone(u.phone) === normPhone
+      );
+
+      if (invitedPlaceholder) {
+        // Claim the existing placeholder contact so all messages sent to that phone number appear immediately!
+        invitedPlaceholder.name = name;
+        invitedPlaceholder.email = email;
+        invitedPlaceholder.phone = phone;
+        invitedPlaceholder.normalizedPhone = normPhone;
+        invitedPlaceholder.password = password;
+        invitedPlaceholder.isInvitedContact = false;
+        invitedPlaceholder.online = true;
+        invitedPlaceholder.bio = 'Hey there! I am using Quick Chat.';
+        if (pendingRegAvatarDataUrl) {
+          invitedPlaceholder.avatarUrl = pendingRegAvatarDataUrl;
+        }
+        pendingRegAvatarDataUrl = null;
+
+        await persistUserRecord(invitedPlaceholder);
+
+        // Also ensure they are in the Core Team group
+        const generalGroup = dbState.conversations.find(c => c.id === 'c_group_general');
+        if (generalGroup && !generalGroup.members.includes(invitedPlaceholder.id)) {
+          generalGroup.members.push(invitedPlaceholder.id);
+          await persistConversationRecord(generalGroup);
+        }
+
+        showToast(`Welcome ${name}! Your existing messages for ${phone} have been synced!`, 'success');
+        await loginUser(invitedPlaceholder.id);
+        return;
+      }
+
+      if (dbState.users.some(u => u.email.toLowerCase() === email)) {
+        showToast('An account with this email already exists.', 'error');
+        return;
+      }
+      if (normPhone.length >= 6 && dbState.users.some(u => normalizePhone(u.phone) === normPhone)) {
+        showToast('An account with this phone number already exists. Try logging in!', 'error');
+        return;
+      }
+
+      const newUser = {
+        id: 'u_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5),
+        name,
+        email,
+        phone,
+        normalizedPhone: normPhone,
+        password,
+        role: 'user',
+        active: true,
+        online: true,
+        isInvitedContact: false,
+        bio: 'Hey there! I am using Quick Chat.',
+        color: AVATAR_COLORS[dbState.users.length % AVATAR_COLORS.length],
+        avatarUrl: pendingRegAvatarDataUrl || null
+      };
+
+      pendingRegAvatarDataUrl = null;
+      await persistUserRecord(newUser);
+
+      // Automatically add new user to the general Quick Chat Core Team group
+      const generalGroup = dbState.conversations.find(c => c.id === 'c_group_general');
+      if (generalGroup && !generalGroup.members.includes(newUser.id)) {
+        generalGroup.members.push(newUser.id);
+        generalGroup.messages.push({
+          id: 'm_' + Date.now(),
+          senderId: 'u_admin',
+          text: `${newUser.name} (${newUser.phone}) joined Quick Chat! Say hello!`,
+          timestamp: Date.now()
+        });
+        await persistConversationRecord(generalGroup);
+      }
+
+      showToast(`Welcome to Quick Chat, ${newUser.name}!`, 'success');
+      await loginUser(newUser.id);
+    }
+
+    async function loginUser(userId) {
+      const dbState = getDB();
+      const user = dbState.users.find(u => u.id === userId);
+      if (!user) return;
+
+      user.online = true;
+      await persistUserRecord(user);
+
+      currentUserId = user.id;
+
+      document.getElementById('auth-screen').classList.add('hidden');
+      document.getElementById('app-shell').classList.remove('hidden');
+
+      const myConvos = dbState.conversations.filter(c => c.members.includes(currentUserId));
+      if (myConvos.length > 0 && window.innerWidth >= 768) {
+        activeConversationId = myConvos[0].id;
+      } else {
+        activeConversationId = null;
+      }
+
+      isAdminViewOpen = false;
+      renderAll();
+    }
+
+    async function handleLogout() {
+      const dbState = getDB();
+      const user = dbState.users.find(u => u.id === currentUserId);
+      if (user) {
+        user.online = false;
+        await persistUserRecord(user);
+      }
+      currentUserId = null;
+      activeConversationId = null;
+      clearPendingAttachment();
+
+      document.getElementById('app-shell').classList.add('hidden');
+      document.getElementById('auth-screen').classList.remove('hidden');
+      showToast('You have been logged out.', 'info');
+    }
+
+    // ==================== RENDERING ENGINE ====================
+
+    function renderAll() {
+      if (!currentUserId) return;
+      const dbState = getDB();
+      const currentUser = dbState.users.find(u => u.id === currentUserId);
+
+      if (!currentUser || !currentUser.active) {
+        handleLogout();
+        showToast('Your session ended because the account is inactive.', 'error');
+        return;
+      }
+
+      renderSidebarHeader(currentUser);
+      renderConversationList();
+
+      if (isAdminViewOpen && currentUser.role === 'admin') {
+        showRightPanelView('admin');
+        renderAdminDashboard();
+      } else {
+        isAdminViewOpen = false;
+        if (activeConversationId) {
+          const convo = dbState.conversations.find(c => c.id === activeConversationId && c.members.includes(currentUserId));
+          if (convo) {
+            showRightPanelView('chat');
+            renderActiveConversation(convo);
+          } else {
+            activeConversationId = null;
+            showRightPanelView('empty');
+          }
+        } else {
+          showRightPanelView('empty');
+        }
+      }
+    }
+
+    function renderSidebarHeader(user) {
+      const avatarEl = document.getElementById('sidebar-user-avatar');
+      avatarEl.style.backgroundColor = user.color || '#8B5CF6';
+      avatarEl.innerHTML = `
+        <div class="w-full h-full rounded-full overflow-hidden flex items-center justify-center">
+          ${renderAvatarInner(user)}
+        </div>
+        <span class="absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full bg-emerald-400 ring-2 ring-[#17171F]"></span>
+      `;
+      document.getElementById('sidebar-user-name').textContent = user.name;
+      document.getElementById('sidebar-user-phone').textContent = user.phone || 'No phone added';
+      document.getElementById('sidebar-user-bio').textContent = user.bio || 'Available on Quick Chat';
+
+      const roleBadge = document.getElementById('sidebar-role-badge');
+      const adminBtn = document.getElementById('admin-nav-btn');
+      if (user.role === 'admin') {
+        roleBadge.classList.remove('hidden');
+        adminBtn.classList.remove('hidden');
+        adminBtn.classList.add('flex');
+      } else {
+        roleBadge.classList.add('hidden');
+        adminBtn.classList.add('hidden');
+        adminBtn.classList.remove('flex');
+      }
+    }
+
+    function setChatFilter(filter) {
+      chatFilter = filter;
+      ['all', 'private', 'group'].forEach(f => {
+        const btn = document.getElementById(`filter-${f}`);
+        if (f === filter) {
+          btn.className = 'px-3 py-1 rounded-full font-medium bg-[#8B5CF6] text-white transition';
+        } else {
+          btn.className = 'px-3 py-1 rounded-full font-medium text-[#A1A1AA] hover:text-white hover:bg-[#272734] transition';
+        }
+      });
+      renderConversationList();
+    }
+
+    function getConversationDisplayMeta(convo, dbState) {
+      if (convo.type === 'group') {
+        return {
+          title: convo.name || 'Unnamed Group',
+          initials: getInitials(convo.name || 'GP'),
+          color: '#6D28D9',
+          avatarUrl: null,
+          online: true,
+          phone: '',
+          subtitle: `${convo.members.length} members`
+        };
+      } else {
+        const otherId = convo.members.find(id => id !== currentUserId) || currentUserId;
+        const otherUser = dbState.users.find(u => u.id === otherId);
+        const phoneStr = otherUser && otherUser.phone ? ` · ${otherUser.phone}` : '';
+        const statusStr = otherUser
+          ? (otherUser.isInvitedContact ? 'Invited (Ready to receive)' : (otherUser.online ? 'Online' : 'Offline'))
+          : '';
+        return {
+          title: otherUser ? otherUser.name : 'Unknown User',
+          initials: otherUser ? getInitials(otherUser.name) : '?',
+          color: otherUser ? otherUser.color : '#8B5CF6',
+          avatarUrl: otherUser ? otherUser.avatarUrl : null,
+          online: otherUser ? otherUser.online : false,
+          phone: otherUser ? (otherUser.phone || '') : '',
+          subtitle: `${statusStr}${phoneStr}`
+        };
+      }
+    }
+
+    function getMessagePreviewSnippet(msg) {
+      if (!msg) return '';
+      if (msg.attachment) {
+        if (msg.attachment.kind === 'image') {
+          return msg.text ? `📷 ${msg.text}` : `📷 Photo (${msg.attachment.name})`;
+        }
+        return msg.text ? `📎 ${msg.text}` : `📎 ${msg.attachment.name}`;
+      }
+      return msg.text || '';
+    }
+
+    function renderConversationList() {
+      const dbState = getDB();
+      const container = document.getElementById('conversation-list');
+      const searchQuery = document.getElementById('sidebar-search').value.trim().toLowerCase();
+
+      let convos = dbState.conversations.filter(c => c.members.includes(currentUserId));
+
+      if (chatFilter !== 'all') {
+        convos = convos.filter(c => c.type === chatFilter);
+      }
+
+      convos.sort((a, b) => {
+        const lastA = a.messages.length ? a.messages[a.messages.length - 1].timestamp : 0;
+        const lastB = b.messages.length ? b.messages[b.messages.length - 1].timestamp : 0;
+        return lastB - lastA;
+      });
+
+      if (searchQuery) {
+        convos = convos.filter(c => {
+          const meta = getConversationDisplayMeta(c, dbState);
+          const lastMsg = c.messages.length ? getMessagePreviewSnippet(c.messages[c.messages.length - 1]).toLowerCase() : '';
+          return (
+            meta.title.toLowerCase().includes(searchQuery) ||
+            (meta.phone && meta.phone.toLowerCase().includes(searchQuery)) ||
+            lastMsg.includes(searchQuery)
+          );
+        });
+      }
+
+      if (convos.length === 0) {
+        container.innerHTML = `
+          <div class="p-8 text-center">
+            <p class="text-xs text-[#A1A1AA]">No conversations found.</p>
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = convos.map(convo => {
+        const meta = getConversationDisplayMeta(convo, dbState);
+        const lastMsg = convo.messages.length ? convo.messages[convo.messages.length - 1] : null;
+        const isSelected = convo.id === activeConversationId && !isAdminViewOpen;
+        const sender = lastMsg ? dbState.users.find(u => u.id === lastMsg.senderId) : null;
+        const snippet = getMessagePreviewSnippet(lastMsg);
+        const previewText = lastMsg
+          ? `${lastMsg.senderId === currentUserId ? 'You: ' : (convo.type === 'group' && sender ? sender.name.split(' ')[0] + ': ' : '')}${snippet}`
+          : 'No messages yet — say hello!';
+
+        return `
+          <button onclick="selectConversation('${convo.id}')"
+            class="w-full px-4 py-3.5 flex items-center gap-3 text-left transition ${isSelected ? 'bg-[#8B5CF6]/15 border-l-4 border-l-[#8B5CF6]' : 'hover:bg-[#1F1F2B]'}">
+            <div class="w-11 h-11 rounded-full flex items-center justify-center font-bold text-sm text-white shrink-0 relative" style="background-color: ${meta.color}">
+              <div class="w-full h-full rounded-full overflow-hidden flex items-center justify-center">
+                ${renderAvatarInner(meta)}
+              </div>
+              ${convo.type === 'private' ? `
+                <span class="absolute bottom-0 right-0 w-3 h-3 rounded-full ${meta.online ? 'bg-emerald-400' : 'bg-zinc-500'} ring-2 ring-[#17171F]"></span>
+              ` : ''}
+            </div>
+            <div class="flex-1 min-w-0">
+              <div class="flex items-center justify-between gap-2 mb-0.5">
+                <span class="text-sm font-semibold text-white truncate">${escapeHTML(meta.title)}</span>
+                <span class="text-[11px] text-[#A1A1AA] shrink-0">${lastMsg ? formatTime(lastMsg.timestamp) : ''}</span>
+              </div>
+              <div class="flex items-center justify-between gap-2">
+                <p class="text-xs text-[#A1A1AA] truncate">${escapeHTML(previewText)}</p>
+                ${convo.type === 'group' ? `<span class="px-1.5 py-0.5 text-[10px] rounded bg-[#272734] text-[#A1A1AA] shrink-0">Group</span>` : ''}
+              </div>
+            </div>
+          </button>
+        `;
+      }).join('');
+    }
+
+    function showRightPanelView(view) {
+      const sidebar = document.getElementById('sidebar-panel');
+      const mainPanel = document.getElementById('main-content-panel');
+      const emptyView = document.getElementById('empty-chat-view');
+      const chatView = document.getElementById('active-chat-view');
+      const adminView = document.getElementById('admin-dashboard-view');
+
+      if (window.innerWidth < 768) {
+        if (view === 'empty') {
+          sidebar.classList.remove('hidden');
+          mainPanel.classList.add('hidden');
+        } else {
+          sidebar.classList.add('hidden');
+          mainPanel.classList.remove('hidden');
+          mainPanel.classList.add('flex');
+        }
+      } else {
+        sidebar.classList.remove('hidden');
+        mainPanel.classList.remove('hidden');
+        mainPanel.classList.add('flex');
+      }
+
+      emptyView.classList.add('hidden');
+      chatView.classList.add('hidden');
+      adminView.classList.add('hidden');
+
+      if (view === 'chat') chatView.classList.remove('hidden');
+      if (view === 'admin') adminView.classList.remove('hidden');
+      if (view === 'empty') emptyView.classList.remove('hidden');
+    }
+
+    function selectConversation(convoId) {
+      activeConversationId = convoId;
+      isAdminViewOpen = false;
+      clearPendingAttachment();
+      renderAll();
+      setTimeout(() => {
+        const input = document.getElementById('message-input');
+        if (input && window.innerWidth >= 768) input.focus();
+      }, 50);
+    }
+
+    function closeMobileChat() {
+      activeConversationId = null;
+      showRightPanelView('empty');
+      renderConversationList();
+    }
+
+    function renderMessageAttachmentHTML(att, isOutgoing) {
+      if (!att) return '';
+      if (att.kind === 'image') {
+        const safeCaption = escapeHTML(att.name || 'Image');
+        return `
+          <div class="mb-1.5 overflow-hidden rounded-xl border ${isOutgoing ? 'border-white/20' : 'border-[#38324A]'} bg-black/30">
+            <img src="${att.dataUrl}" alt="${safeCaption}"
+              onclick="openImageLightbox('${att.dataUrl}', '${safeCaption.replace(/'/g, "\\'")}')"
+              class="max-h-64 w-auto max-w-full object-contain cursor-zoom-in hover:opacity-95 transition block mx-auto" />
+          </div>
+        `;
+      } else {
+        const ext = (att.name && att.name.includes('.'))
+          ? att.name.split('.').pop().toUpperCase().slice(0, 5)
+          : 'FILE';
+        return `
+          <div class="mb-1.5 p-3 rounded-xl ${isOutgoing ? 'bg-black/25 border border-white/15' : 'bg-[#17171F] border border-[#38324A]'} flex items-center justify-between gap-3 min-w-[210px]">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <div class="w-10 h-10 rounded-xl ${isOutgoing ? 'bg-white/15 text-white' : 'bg-[#8B5CF6]/20 text-[#8B5CF6]'} flex flex-col items-center justify-center shrink-0 font-extrabold text-[10px]">
+                <svg class="w-4 h-4 mb-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                </svg>
+                <span>${escapeHTML(ext)}</span>
+              </div>
+              <div class="min-w-0">
+                <div class="text-xs font-semibold text-white truncate" title="${escapeHTML(att.name)}">${escapeHTML(att.name)}</div>
+                <div class="text-[11px] ${isOutgoing ? 'text-white/75' : 'text-[#A1A1AA]'}">${formatFileSize(att.size)} · Document</div>
+              </div>
+            </div>
+            <a href="${att.dataUrl}" download="${escapeHTML(att.name)}" title="Download Document"
+              class="p-2 rounded-xl ${isOutgoing ? 'bg-white/15 hover:bg-white/25 text-white' : 'bg-[#272734] hover:bg-[#8B5CF6] text-white'} transition shrink-0">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+              </svg>
+            </a>
+          </div>
+        `;
+      }
+    }
+
+    function openImageLightbox(dataUrl, caption) {
+      document.getElementById('lightbox-img').src = dataUrl;
+      document.getElementById('lightbox-caption').textContent = caption || 'Image Preview';
+      const dl = document.getElementById('lightbox-download-link');
+      dl.href = dataUrl;
+      dl.download = caption || 'quickchat-image.jpg';
+      const modal = document.getElementById('image-lightbox-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function renderActiveConversation(convo) {
+      const dbState = getDB();
+      const meta = getConversationDisplayMeta(convo, dbState);
+
+      const avatarEl = document.getElementById('chat-header-avatar');
+      avatarEl.style.backgroundColor = meta.color;
+      avatarEl.innerHTML = renderAvatarInner(meta);
+
+      document.getElementById('chat-header-title').textContent = meta.title;
+      document.getElementById('chat-header-subtitle').textContent = meta.subtitle;
+
+      const badge = document.getElementById('chat-header-badge');
+      if (convo.type === 'group') {
+        badge.classList.remove('hidden');
+      } else {
+        badge.classList.add('hidden');
+      }
+
+      const msgContainer = document.getElementById('messages-container');
+      const wasNearBottom = msgContainer.scrollHeight - msgContainer.scrollTop - msgContainer.clientHeight < 140;
+
+      if (convo.messages.length === 0) {
+        msgContainer.innerHTML = `
+          <div class="my-auto text-center py-10 space-y-2">
+            <span class="inline-block px-3.5 py-1.5 rounded-full bg-[#17171F] border border-[#272734] text-xs text-[#A1A1AA]">
+              Start of your live conversation with ${escapeHTML(meta.title)}
+            </span>
+            ${meta.phone ? `<p class="text-[11px] text-[#8B5CF6]">Messages sent here sync live to ${escapeHTML(meta.phone)}</p>` : ''}
+          </div>
+        `;
+      } else {
+        msgContainer.innerHTML = convo.messages.map(msg => {
+          const isOutgoing = msg.senderId === currentUserId;
+          const sender = dbState.users.find(u => u.id === msg.senderId) || { name: 'Unknown User', color: '#8B5CF6', avatarUrl: null };
+          const attachmentHTML = renderMessageAttachmentHTML(msg.attachment, isOutgoing);
+          const textHTML = msg.text ? `<div class="break-words">${escapeHTML(msg.text)}</div>` : '';
+
+          if (isOutgoing) {
+            return `
+              <div class="flex flex-col items-end msg-animate max-w-[84%] sm:max-w-[70%] self-end">
+                <div class="px-3.5 py-2.5 rounded-2xl rounded-br-sm bg-[#6D28D9] text-white text-sm leading-relaxed shadow-md">
+                  ${attachmentHTML}
+                  ${textHTML}
+                </div>
+                <span class="text-[10px] text-[#A1A1AA] mt-1 px-1">You · ${formatTime(msg.timestamp)} ✓✓</span>
+              </div>
+            `;
+          } else {
+            return `
+              <div class="flex items-end gap-2.5 msg-animate max-w-[86%] sm:max-w-[72%] self-start">
+                <div class="w-7 h-7 rounded-full flex items-center justify-center text-[11px] font-bold text-white shrink-0 mb-4 overflow-hidden" style="background-color: ${sender.color}">
+                  ${renderAvatarInner(sender)}
+                </div>
+                <div>
+                  ${convo.type === 'group' ? `<div class="text-[11px] font-semibold text-[#8B5CF6] mb-0.5 px-1">${escapeHTML(sender.name)}</div>` : ''}
+                  <div class="px-3.5 py-2.5 rounded-2xl rounded-bl-sm bg-[#272333] text-white text-sm leading-relaxed shadow-md">
+                    ${attachmentHTML}
+                    ${textHTML}
+                  </div>
+                  <div class="text-[10px] text-[#A1A1AA] mt-1 px-1">${formatTime(msg.timestamp)}</div>
+                </div>
+              </div>
+            `;
+          }
+        }).join('');
+      }
+
+      if (wasNearBottom || convo.messages.length <= 20) {
+        msgContainer.scrollTop = msgContainer.scrollHeight;
+      }
+
+      renderInfoDrawerContent(convo, dbState);
+    }
+
+    function toggleInfoDrawer() {
+      const drawer = document.getElementById('chat-info-drawer');
+      drawer.classList.toggle('hidden');
+    }
+
+    function renderInfoDrawerContent(convo, dbState) {
+      const container = document.getElementById('chat-info-content');
+      const meta = getConversationDisplayMeta(convo, dbState);
+
+      const membersHtml = convo.members.map(memberId => {
+        const u = dbState.users.find(user => user.id === memberId);
+        if (!u) return '';
+        return `
+          <div class="flex items-center justify-between py-2.5">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <div class="w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold text-white shrink-0 overflow-hidden" style="background-color: ${u.color}">
+                ${renderAvatarInner(u)}
+              </div>
+              <div class="min-w-0">
+                <div class="text-xs font-semibold text-white truncate">${escapeHTML(u.name)} ${u.id === currentUserId ? '(You)' : ''}</div>
+                <div class="text-[11px] text-[#8B5CF6] truncate">${escapeHTML(u.phone || '')}</div>
+                <div class="text-[11px] text-[#A1A1AA] truncate">${escapeHTML(u.bio || '')}</div>
+              </div>
+            </div>
+            <span class="w-2 h-2 rounded-full ${u.online ? 'bg-emerald-400' : 'bg-zinc-600'} shrink-0"></span>
+          </div>
+        `;
+      }).join('');
+
+      container.innerHTML = `
+        <div class="flex flex-col items-center text-center p-4 rounded-2xl bg-[#0B0B0F] border border-[#272734]">
+          <div class="w-16 h-16 rounded-full flex items-center justify-center text-xl font-bold text-white mb-3 overflow-hidden" style="background-color: ${meta.color}">
+            ${renderAvatarInner(meta)}
+          </div>
+          <h4 class="text-base font-bold text-white">${escapeHTML(meta.title)}</h4>
+          ${meta.phone ? `<p class="text-xs font-semibold text-[#8B5CF6] mt-0.5">${escapeHTML(meta.phone)}</p>` : ''}
+          <p class="text-xs text-[#A1A1AA] mt-0.5">${convo.type === 'group' ? 'Group Conversation' : 'Private 1-to-1 Chat'}</p>
+        </div>
+
+        <div>
+          <h5 class="text-xs font-semibold uppercase tracking-wider text-[#A1A1AA] mb-2">Participants (${convo.members.length})</h5>
+          <div class="divide-y divide-[#272734]/60">
+            ${membersHtml}
+          </div>
+        </div>
+      `;
+    }
+
+    // ==================== ATTACHMENTS (IMAGES & DOCUMENTS) ====================
+
+    async function processIncomingChatFile(file, forcedKind = null) {
+      if (!file) return;
+      const isImage = forcedKind === 'image' || file.type.startsWith('image/');
+
+      // Keep document payload within Firestore 1MB per-document cap (~680 KB raw binary -> ~900 KB Base64)
+      if (!isImage && file.size > 680 * 1024) {
+        showToast('Document exceeds 680 KB cloud sync limit. Please choose a smaller file.', 'error');
+        return;
+      }
+
+      try {
+        if (isImage) {
+          const compressedUrl = await compressImageFile(file, 820, 0.78);
+          pendingAttachment = {
+            kind: 'image',
+            name: file.name || 'photo.jpg',
+            size: file.size,
+            mimeType: 'image/jpeg',
+            dataUrl: compressedUrl
+          };
+        } else {
+          const dataUrl = await new Promise((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = (ev) => resolve(ev.target.result);
+            reader.onerror = reject;
+            reader.readAsDataURL(file);
+          });
+          pendingAttachment = {
+            kind: 'document',
+            name: file.name,
+            size: file.size,
+            mimeType: file.type || 'application/octet-stream',
+            dataUrl
+          };
+        }
+        renderPendingAttachmentBar();
+      } catch (err) {
+        console.error('Attachment load error:', err);
+        showToast('Failed to load attachment. Please try another file.', 'error');
+      }
+    }
+
+    function handleChatFileSelected(e, kind) {
+      const file = e.target.files[0];
+      if (file) processIncomingChatFile(file, kind);
+      e.target.value = '';
+    }
+
+    function renderPendingAttachmentBar() {
+      const bar = document.getElementById('attachment-preview-bar');
+      const content = document.getElementById('attachment-preview-content');
+
+      if (!pendingAttachment) {
+        bar.classList.add('hidden');
+        content.innerHTML = '';
+        return;
+      }
+
+      bar.classList.remove('hidden');
+      if (pendingAttachment.kind === 'image') {
+        content.innerHTML = `
+          <img src="${pendingAttachment.dataUrl}" alt="Preview" class="w-12 h-12 rounded-xl object-cover border border-[#272734] shrink-0" />
+          <div class="min-w-0">
+            <div class="text-xs font-semibold text-white truncate">${escapeHTML(pendingAttachment.name)}</div>
+            <div class="text-[11px] text-[#8B5CF6]">Image ready to send · Add a caption below</div>
+          </div>
+        `;
+      } else {
+        content.innerHTML = `
+          <div class="w-11 h-11 rounded-xl bg-[#8B5CF6]/20 text-[#8B5CF6] flex items-center justify-center shrink-0">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+            </svg>
+          </div>
+          <div class="min-w-0">
+            <div class="text-xs font-semibold text-white truncate">${escapeHTML(pendingAttachment.name)}</div>
+            <div class="text-[11px] text-[#A1A1AA]">${formatFileSize(pendingAttachment.size)} · Document ready to send</div>
+          </div>
+        `;
+      }
+      document.getElementById('message-input').focus();
+    }
+
+    function clearPendingAttachment() {
+      pendingAttachment = null;
+      const bar = document.getElementById('attachment-preview-bar');
+      if (bar) bar.classList.add('hidden');
+    }
+
+    function handleChatDragOver(e) {
+      e.preventDefault();
+      if (!activeConversationId) return;
+      document.getElementById('chat-drop-overlay').classList.remove('hidden');
+    }
+
+    function handleChatDragLeave(e) {
+      if (e.currentTarget.contains(e.relatedTarget)) return;
+      document.getElementById('chat-drop-overlay').classList.add('hidden');
+    }
+
+    function handleChatDrop(e) {
+      e.preventDefault();
+      document.getElementById('chat-drop-overlay').classList.add('hidden');
+      if (!activeConversationId) return;
+      const file = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+      if (file) processIncomingChatFile(file);
+    }
+
+    // ==================== MESSAGING & REAL-TIME SYNC ====================
+
+    async function handleSendMessage(e) {
+      e.preventDefault();
+      if (!activeConversationId || !currentUserId) return;
+
+      const input = document.getElementById('message-input');
+      const text = input.value.trim();
+      if (!text && !pendingAttachment) return;
+
+      const dbState = getDB();
+      const convo = dbState.conversations.find(c => c.id === activeConversationId);
+      if (!convo || !convo.members.includes(currentUserId)) return;
+
+      const newMsg = {
+        id: 'm_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+        senderId: currentUserId,
+        text,
+        attachment: pendingAttachment ? { ...pendingAttachment } : null,
+        timestamp: Date.now()
+      };
+
+      convo.messages.push(newMsg);
+      input.value = '';
+      const sentAttachmentKind = pendingAttachment ? pendingAttachment.kind : null;
+      clearPendingAttachment();
+
+      renderConversationList();
+      renderActiveConversation(convo);
+      const msgContainer = document.getElementById('messages-container');
+      msgContainer.scrollTop = msgContainer.scrollHeight;
+
+      await persistConversationRecord(convo);
+
+      // Only trigger simulated demo reply when chatting with built-in demo accounts
+      triggerSimulatedPeerReply(convo, text, sentAttachmentKind);
+    }
+
+    function broadcastTyping() {
+      if (!realtimeChannel || !activeConversationId || !currentUserId) return;
+      const dbState = getDB();
+      const sender = dbState.users.find(u => u.id === currentUserId);
+      realtimeChannel.postMessage({
+        type: 'TYPING',
+        conversationId: activeConversationId,
+        senderId: currentUserId,
+        senderName: sender ? sender.name : 'Someone'
+      });
+    }
+
+    function showTypingBanner(name) {
+      const banner = document.getElementById('typing-indicator');
+      document.getElementById('typing-text').textContent = `${name} is typing...`;
+      banner.classList.remove('hidden');
+      clearTimeout(typingTimeout);
+      typingTimeout = setTimeout(() => {
+        banner.classList.add('hidden');
+      }, 2200);
+    }
+
+    function triggerSimulatedPeerReply(convo, userText, attachmentKind = null) {
+      // Only simulate replies for built-in demo personas (u_maya, u_liam, u_zara), never real registered/added numbers
+      const demoBotIds = ['u_maya', 'u_liam', 'u_zara'].filter(id => id !== currentUserId);
+      const eligiblePeers = convo.members.filter(id => demoBotIds.includes(id));
+      if (eligiblePeers.length === 0) return;
+
+      const responderId = eligiblePeers[Math.floor(Math.random() * eligiblePeers.length)];
+      const dbState = getDB();
+      const responder = dbState.users.find(u => u.id === responderId);
+      if (!responder || !responder.active) return;
+
+      setTimeout(() => {
+        if (activeConversationId === convo.id) {
+          showTypingBanner(responder.name);
+        }
+      }, 450);
+
+      setTimeout(async () => {
+        const freshDB = getDB();
+        const targetConvo = freshDB.conversations.find(c => c.id === convo.id);
+        if (!targetConvo) return;
+
+        const lower = (userText || '').toLowerCase();
+        let replyText = '';
+        if (attachmentKind === 'image') {
+          replyText = `Nice image! Received it crystal clear on my end.`;
+        } else if (attachmentKind === 'document') {
+          replyText = `Thanks for sending the document! I've downloaded and reviewed it.`;
+        } else if (lower.includes('hello') || lower.includes('hi') || lower.includes('hey')) {
+          replyText = `Hey there! Great to connect on Quick Chat. How is everything going?`;
+        } else if (lower.includes('admin') || lower.includes('dashboard')) {
+          replyText = `The Admin Dashboard gives full visibility into registered users, numbers, and shared files.`;
+        } else if (lower.includes('?')) {
+          replyText = `Good question! Live cloud sync is active and running smoothly.`;
+        } else {
+          const replies = [
+            `Got it! Thanks for sharing that update.`,
+            `That sounds great—Quick Chat makes collaborating effortless.`,
+            `100% agree! Let me know when you're ready for the next step.`,
+            `Awesome, I've noted that down!`
+          ];
+          replyText = replies[Math.floor(Math.random() * replies.length)];
+        }
+
+        targetConvo.messages.push({
+          id: 'm_' + Date.now() + '_bot',
+          senderId: responder.id,
+          text: replyText,
+          timestamp: Date.now()
+        });
+
+        document.getElementById('typing-indicator').classList.add('hidden');
+        await persistConversationRecord(targetConvo);
+
+        if (currentUserId) {
+          renderConversationList();
+          if (activeConversationId === targetConvo.id && !isAdminViewOpen) {
+            renderActiveConversation(targetConvo);
+            const msgContainer = document.getElementById('messages-container');
+            msgContainer.scrollTop = msgContainer.scrollHeight;
+          }
+        }
+      }, 1600);
+    }
+
+    if (realtimeChannel) {
+      realtimeChannel.onmessage = (event) => {
+        const data = event.data;
+        if (!data) return;
+
+        if (data.type === 'TYPING' && currentUserId) {
+          if (data.conversationId === activeConversationId && data.senderId !== currentUserId) {
+            showTypingBanner(data.senderName);
+          }
+        } else if (data.type === 'LOCAL_STATE_SYNC' && !isCloudReady && data.state) {
+          liveState = data.state;
+          if (currentUserId) renderAll();
+        }
+      };
+    }
+
+    // ==================== NEW PRIVATE CHAT, ADD NUMBER & GROUP MODALS ====================
+
+    function closeModal(id) {
+      const modal = document.getElementById(id);
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function openNewPrivateModal() {
+      const dbState = getDB();
+      const otherUsers = dbState.users.filter(u => u.id !== currentUserId && u.active);
+      const list = document.getElementById('private-user-picker-list');
+
+      if (otherUsers.length === 0) {
+        list.innerHTML = `<p class="text-xs text-[#A1A1AA] text-center py-4">No other active contacts available. Click "+ Add Number" above!</p>`;
+      } else {
+        list.innerHTML = otherUsers.map(u => `
+          <button onclick="startPrivateChatWith('${u.id}')"
+            class="w-full p-3 rounded-2xl bg-[#0B0B0F] hover:bg-[#1F1F2B] border border-[#272734] hover:border-[#8B5CF6] flex items-center justify-between transition text-left">
+            <div class="flex items-center gap-3 min-w-0">
+              <div class="w-9 h-9 rounded-full flex items-center justify-center font-bold text-xs text-white shrink-0 overflow-hidden" style="background-color: ${u.color}">
+                ${renderAvatarInner(u)}
+              </div>
+              <div class="min-w-0">
+                <div class="text-sm font-semibold text-white truncate">${escapeHTML(u.name)}</div>
+                <div class="text-xs text-[#8B5CF6] truncate">${escapeHTML(u.phone || u.email)}</div>
+              </div>
+            </div>
+            <span class="text-xs font-semibold text-[#8B5CF6] shrink-0">Chat →</span>
+          </button>
+        `).join('');
+      }
+
+      const modal = document.getElementById('new-private-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function openAddNumberModal() {
+      document.getElementById('new-contact-name').value = '';
+      document.getElementById('new-contact-phone').value = '';
+      document.getElementById('new-contact-email').value = '';
+      const modal = document.getElementById('add-number-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      setTimeout(() => document.getElementById('new-contact-name').focus(), 50);
+    }
+
+    async function handleAddNewNumber(e) {
+      e.preventDefault();
+      const name = document.getElementById('new-contact-name').value.trim();
+      const phone = document.getElementById('new-contact-phone').value.trim();
+      let email = document.getElementById('new-contact-email').value.trim().toLowerCase();
+
+      if (!name || !phone) return;
+
+      const dbState = getDB();
+      const normPhone = normalizePhone(phone);
+
+      // Match existing registered user OR existing invited contact by normalized digits
+      let existingUser = dbState.users.find(u =>
+        normPhone.length >= 6 && normalizePhone(u.phone) === normPhone
+      );
+
+      if (existingUser) {
+        closeModal('add-number-modal');
+        if (existingUser.id === currentUserId) {
+          showToast('That is your own phone number!', 'info');
+          return;
+        }
+        showToast(`Connected to ${existingUser.name} (${existingUser.phone})! Opening live chat...`, 'success');
+        await startPrivateChatWith(existingUser.id);
+        return;
+      }
+
+      if (!email) {
+        const digits = normPhone || Date.now();
+        email = `contact.${digits}@quickchat.app`;
+      }
+
+      if (dbState.users.some(u => u.email.toLowerCase() === email)) {
+        showToast('A user with this email already exists.', 'error');
+        return;
+      }
+
+      const newContact = {
+        id: 'u_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5),
+        name,
+        email,
+        phone,
+        normalizedPhone: normPhone,
+        password: 'User@123',
+        role: 'user',
+        active: true,
+        online: false,
+        isInvitedContact: true,
+        bio: `Invited contact (${phone})`,
+        color: AVATAR_COLORS[dbState.users.length % AVATAR_COLORS.length],
+        avatarUrl: null
+      };
+
+      await persistUserRecord(newContact);
+      closeModal('add-number-modal');
+      showToast(`Added ${name} (${phone})! When they sign up with this number, they'll receive your messages live.`, 'success');
+      await startPrivateChatWith(newContact.id);
+    }
+
+    async function startPrivateChatWith(targetUserId) {
+      const dbState = getDB();
+      let convo = dbState.conversations.find(c =>
+        c.type === 'private' &&
+        c.members.length === 2 &&
+        c.members.includes(currentUserId) &&
+        c.members.includes(targetUserId)
+      );
+
+      if (!convo) {
+        convo = {
+          id: 'c_priv_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5),
+          type: 'private',
+          name: '',
+          members: [currentUserId, targetUserId],
+          createdBy: currentUserId,
+          messages: []
+        };
+        await persistConversationRecord(convo);
+      }
+
+      closeModal('new-private-modal');
+      selectConversation(convo.id);
+    }
+
+    function openCreateGroupModal() {
+      const dbState = getDB();
+      const otherUsers = dbState.users.filter(u => u.id !== currentUserId && u.active);
+      const container = document.getElementById('group-member-checkboxes');
+      document.getElementById('group-name-input').value = '';
+
+      container.innerHTML = otherUsers.map(u => `
+        <label class="flex items-center gap-3 p-2 rounded-xl hover:bg-[#17171F] cursor-pointer transition">
+          <input type="checkbox" name="group-member" value="${u.id}" class="w-4 h-4 accent-[#8B5CF6] rounded" />
+          <div class="w-7 h-7 rounded-full flex items-center justify-center text-[11px] font-bold text-white shrink-0 overflow-hidden" style="background-color: ${u.color}">
+            ${renderAvatarInner(u)}
+          </div>
+          <div class="min-w-0">
+            <div class="text-sm text-white truncate">${escapeHTML(u.name)}</div>
+            <div class="text-[11px] text-[#A1A1AA] truncate">${escapeHTML(u.phone || '')}</div>
+          </div>
+        </label>
+      `).join('');
+
+      const modal = document.getElementById('create-group-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    async function handleCreateGroup(e) {
+      e.preventDefault();
+      const groupName = document.getElementById('group-name-input').value.trim();
+      const checked = Array.from(document.querySelectorAll('input[name="group-member"]:checked')).map(el => el.value);
+
+      if (!groupName) return;
+      if (checked.length === 0) {
+        showToast('Select at least one participant to create a group.', 'error');
+        return;
+      }
+
+      const dbState = getDB();
+      const creator = dbState.users.find(u => u.id === currentUserId);
+      const newGroup = {
+        id: 'c_group_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5),
+        type: 'group',
+        name: groupName,
+        members: [currentUserId, ...checked],
+        createdBy: currentUserId,
+        messages: [
+          {
+            id: 'm_' + Date.now(),
+            senderId: currentUserId,
+            text: `${creator ? creator.name : 'Creator'} created the group "${groupName}".`,
+            timestamp: Date.now()
+          }
+        ]
+      };
+
+      await persistConversationRecord(newGroup);
+      closeModal('create-group-modal');
+      showToast(`Group "${groupName}" created!`, 'success');
+      selectConversation(newGroup.id);
+    }
+
+    // ==================== USER PROFILE & PHOTO UPLOAD MODAL ====================
+
+    function openProfileModal() {
+      const dbState = getDB();
+      const user = dbState.users.find(u => u.id === currentUserId);
+      if (!user) return;
+
+      selectedProfileColor = user.color || AVATAR_COLORS[0];
+      pendingProfilePhotoDataUrl = user.avatarUrl || null;
+
+      document.getElementById('profile-name-input').value = user.name;
+      document.getElementById('profile-phone-input').value = user.phone || '';
+      document.getElementById('profile-bio-input').value = user.bio || '';
+      document.getElementById('profile-preview-email').textContent = user.email;
+      document.getElementById('profile-preview-role').textContent = `Role: ${user.role.toUpperCase()}`;
+
+      updateProfilePreviewAvatar();
+
+      const picker = document.getElementById('avatar-color-picker');
+      picker.innerHTML = AVATAR_COLORS.map(color => `
+        <button type="button" onclick="selectAvatarColor('${color}')"
+          class="w-8 h-8 rounded-full transition transform hover:scale-110 ${selectedProfileColor === color ? 'ring-2 ring-white ring-offset-2 ring-offset-[#17171F]' : ''}"
+          style="background-color: ${color}">
+        </button>
+      `).join('');
+
+      const modal = document.getElementById('profile-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    async function handleProfilePhotoUpload(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      try {
+        const compressed = await compressImageFile(file, 220, 0.82);
+        pendingProfilePhotoDataUrl = compressed;
+        updateProfilePreviewAvatar();
+        showToast('Profile photo ready — click "Save Changes" to apply.', 'info');
+      } catch (err) {
+        showToast('Could not process profile photo.', 'error');
+      }
+      e.target.value = '';
+    }
+
+    function handleRemoveProfilePhoto() {
+      pendingProfilePhotoDataUrl = null;
+      updateProfilePreviewAvatar();
+      showToast('Profile photo removed — fallback initials restored.', 'info');
+    }
+
+    function selectAvatarColor(color) {
+      selectedProfileColor = color;
+      updateProfilePreviewAvatar();
+      const picker = document.getElementById('avatar-color-picker');
+      picker.innerHTML = AVATAR_COLORS.map(c => `
+        <button type="button" onclick="selectAvatarColor('${c}')"
+          class="w-8 h-8 rounded-full transition transform hover:scale-110 ${selectedProfileColor === c ? 'ring-2 ring-white ring-offset-2 ring-offset-[#17171F]' : ''}"
+          style="background-color: ${c}">
+        </button>
+      `).join('');
+    }
+
+    function updateProfilePreviewAvatar() {
+      const nameVal = document.getElementById('profile-name-input').value.trim() || 'User';
+      const preview = document.getElementById('profile-preview-avatar');
+      const removeBtn = document.getElementById('remove-photo-btn');
+
+      preview.style.backgroundColor = selectedProfileColor;
+      if (pendingProfilePhotoDataUrl) {
+        preview.innerHTML = `<img src="${pendingProfilePhotoDataUrl}" alt="Profile" class="w-full h-full object-cover" />`;
+        removeBtn.classList.remove('hidden');
+      } else {
+        preview.textContent = getInitials(nameVal);
+        removeBtn.classList.add('hidden');
+      }
+    }
+
+    async function handleSaveProfile(e) {
+      e.preventDefault();
+      const newName = document.getElementById('profile-name-input').value.trim();
+      const newPhone = document.getElementById('profile-phone-input').value.trim();
+      const newBio = document.getElementById('profile-bio-input').value.trim();
+      if (!newName || !newPhone) return;
+
+      const dbState = getDB();
+      const user = dbState.users.find(u => u.id === currentUserId);
+      if (user) {
+        user.name = newName;
+        user.phone = newPhone;
+        user.normalizedPhone = normalizePhone(newPhone);
+        user.bio = newBio;
+        user.color = selectedProfileColor;
+        user.avatarUrl = pendingProfilePhotoDataUrl;
+        await persistUserRecord(user);
+        showToast('Profile & photo updated live across devices.', 'success');
+      }
+      closeModal('profile-modal');
+      renderAll();
+    }
+
+    // ==================== PROTECTED ADMIN DASHBOARD ====================
+
+    function toggleAdminView() {
+      const dbState = getDB();
+      const user = dbState.users.find(u => u.id === currentUserId);
+      if (!user || user.role !== 'admin') {
+        showToast('Access Denied: Administrator privileges required.', 'error');
+        return;
+      }
+      isAdminViewOpen = !isAdminViewOpen;
+      renderAll();
+    }
+
+    function closeAdminView() {
+      isAdminViewOpen = false;
+      renderAll();
+    }
+
+    function renderAdminDashboard() {
+      const dbState = getDB();
+      const currentUser = dbState.users.find(u => u.id === currentUserId);
+      if (!currentUser || currentUser.role !== 'admin') {
+        isAdminViewOpen = false;
+        renderAll();
+        return;
+      }
+
+      const totalUsers = dbState.users.length;
+      const activeUsers = dbState.users.filter(u => u.active).length;
+      const totalConvos = dbState.conversations.length;
+      const totalMessages = dbState.conversations.reduce((acc, c) => acc + c.messages.length, 0);
+
+      document.getElementById('stat-total-users').textContent = totalUsers;
+      document.getElementById('stat-active-users').textContent = activeUsers;
+      document.getElementById('stat-total-convos').textContent = totalConvos;
+      document.getElementById('stat-total-messages').textContent = totalMessages;
+
+      const tbody = document.getElementById('admin-users-tbody');
+      tbody.innerHTML = dbState.users.map(u => {
+        const isSelf = u.id === currentUserId;
+        return `
+          <tr class="hover:bg-[#1F1F2B]/50 transition">
+            <td class="py-3.5 px-4">
+              <div class="flex items-center gap-3">
+                <div class="w-9 h-9 rounded-full flex items-center justify-center font-bold text-xs text-white shrink-0 overflow-hidden" style="background-color: ${u.color}">
+                  ${renderAvatarInner(u)}
+                </div>
+                <div>
+                  <div class="font-semibold text-white text-sm">${escapeHTML(u.name)} ${isSelf ? '<span class="text-xs text-[#8B5CF6]">(You)</span>' : ''}</div>
+                  <div class="text-xs text-[#8B5CF6]">${escapeHTML(u.phone || 'No phone')}</div>
+                  <div class="text-[11px] text-[#A1A1AA]">${escapeHTML(u.email)}</div>
+                </div>
+              </div>
+            </td>
+            <td class="py-3.5 px-4">
+              <code class="px-2 py-1 rounded bg-[#0B0B0F] border border-[#272734] text-xs text-white font-mono">${escapeHTML(u.password)}</code>
+            </td>
+            <td class="py-3.5 px-4">
+              <span class="px-2.5 py-1 rounded-full text-xs font-semibold ${u.role === 'admin' ? 'bg-[#8B5CF6]/20 text-[#8B5CF6]' : 'bg-[#272734] text-[#A1A1AA]'}">
+                ${u.role.toUpperCase()}
+              </span>
+            </td>
+            <td class="py-3.5 px-4">
+              <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold ${u.active ? 'bg-emerald-500/15 text-emerald-400' : 'bg-red-500/15 text-red-400'}">
+                <span class="w-1.5 h-1.5 rounded-full ${u.active ? 'bg-emerald-400' : 'bg-red-400'}"></span>
+                ${u.active ? 'Active' : 'Deactivated'}
+              </span>
+            </td>
+            <td class="py-3.5 px-4 text-right space-x-2">
+              ${!isSelf ? `
+                <button onclick="adminToggleRole('${u.id}')"
+                  class="px-3 py-1.5 rounded-xl bg-[#272734] hover:bg-[#323242] text-xs font-medium text-white transition">
+                  ${u.role === 'admin' ? 'Demote to User' : 'Make Admin'}
+                </button>
+                <button onclick="adminToggleActive('${u.id}')"
+                  class="px-3 py-1.5 rounded-xl text-xs font-semibold transition ${u.active ? 'bg-red-500/15 hover:bg-red-500/25 text-red-400' : 'bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-400'}">
+                  ${u.active ? 'Deactivate' : 'Activate'}
+                </button>
+              ` : `<span class="text-xs text-[#A1A1AA] italic">Current Admin Session</span>`}
+            </td>
+          </tr>
+        `;
+      }).join('');
+
+      const convosList = document.getElementById('admin-conversations-list');
+      convosList.innerHTML = dbState.conversations.map(c => {
+        const title = c.type === 'group'
+          ? `Group: ${c.name}`
+          : `Direct: ${c.members.map(id => (dbState.users.find(u => u.id === id) || { name: 'User' }).name).join(' & ')}`;
+
+        const recentMsgs = c.messages.slice(-4).map(m => {
+          const sender = dbState.users.find(u => u.id === m.senderId) || { name: 'Unknown' };
+          const attLabel = m.attachment
+            ? (m.attachment.kind === 'image' ? `[Image: ${m.attachment.name}] ` : `[Document: ${m.attachment.name}] `)
+            : '';
+          return `
+            <div class="flex items-center justify-between gap-3 py-1.5 px-3 rounded-xl bg-[#0B0B0F] border border-[#272734] text-xs">
+              <div class="truncate">
+                <span class="font-semibold text-[#8B5CF6]">${escapeHTML(sender.name)}:</span>
+                <span class="text-emerald-400 font-medium">${escapeHTML(attLabel)}</span>
+                <span class="text-white/90">${escapeHTML(m.text || '')}</span>
+              </div>
+              <button onclick="adminDeleteMessage('${c.id}', '${m.id}')" title="Remove Message"
+                class="text-red-400 hover:text-red-300 font-semibold shrink-0 px-2 py-0.5 rounded hover:bg-red-500/10 transition">
+                Delete
+              </button>
+            </div>
+          `;
+        }).join('');
+
+        return `
+          <div class="p-4 sm:p-5 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <span class="text-sm font-bold text-white">${escapeHTML(title)}</span>
+                <span class="ml-2 text-xs text-[#A1A1AA]">(${c.members.length} members · ${c.messages.length} messages)</span>
+              </div>
+              <button onclick="adminClearConversation('${c.id}')"
+                class="px-3 py-1 rounded-xl bg-red-500/10 hover:bg-red-500/20 text-red-400 text-xs font-semibold transition">
+                Clear History
+              </button>
+            </div>
+            <div class="space-y-1.5">
+              ${recentMsgs || '<p class="text-xs text-[#A1A1AA] italic">No messages in this conversation.</p>'}
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    async function adminToggleRole(targetUserId) {
+      const dbState = getDB();
+      const admin = dbState.users.find(u => u.id === currentUserId);
+      if (!admin || admin.role !== 'admin') return;
+
+      const target = dbState.users.find(u => u.id === targetUserId);
+      if (!target || target.id === currentUserId) return;
+
+      target.role = target.role === 'admin' ? 'user' : 'admin';
+      await persistUserRecord(target);
+      showToast(`Updated ${target.name}'s role to ${target.role.toUpperCase()}.`, 'success');
+      renderAdminDashboard();
+    }
+
+    async function adminToggleActive(targetUserId) {
+      const dbState = getDB();
+      const admin = dbState.users.find(u => u.id === currentUserId);
+      if (!admin || admin.role !== 'admin') return;
+
+      const target = dbState.users.find(u => u.id === targetUserId);
+      if (!target || target.id === currentUserId) return;
+
+      target.active = !target.active;
+      await persistUserRecord(target);
+      showToast(`${target.name} has been ${target.active ? 'activated' : 'deactivated'}.`, 'info');
+      renderAdminDashboard();
+    }
+
+    async function adminDeleteMessage(convoId, msgId) {
+      const dbState = getDB();
+      const admin = dbState.users.find(u => u.id === currentUserId);
+      if (!admin || admin.role !== 'admin') return;
+
+      const convo = dbState.conversations.find(c => c.id === convoId);
+      if (!convo) return;
+
+      convo.messages = convo.messages.filter(m => m.id !== msgId);
+      await persistConversationRecord(convo);
+      showToast('Message removed by moderator.', 'info');
+      renderAdminDashboard();
+      renderConversationList();
+    }
+
+    function adminClearConversation(convoId) {
+      showConfirmDialog(
+        'Clear Conversation History',
+        'Are you sure you want to permanently remove all messages in this conversation?',
+        async () => {
+          const dbState = getDB();
+          const convo = dbState.conversations.find(c => c.id === convoId);
+          if (convo) {
+            convo.messages = [];
+            await persistConversationRecord(convo);
+            showToast('Conversation messages cleared.', 'info');
+            renderAdminDashboard();
+            renderConversationList();
+          }
+        }
+      );
+    }
+
+    function resetDemoData() {
+      showConfirmDialog(
+        'Reset Default Demo Data',
+        'This will restore all default Quick Chat users, groups, and sample messages in the cloud. Continue?',
+        async () => {
+          const seed = getDefaultSeedData();
+          if (isCloudReady && firebaseAuthUser && db) {
+            const existingUsers = await getDocs(usersColRef());
+            for (const d of existingUsers.docs) {
+              await deleteDoc(userDocRef(d.id));
+            }
+            const existingConvos = await getDocs(convosColRef());
+            for (const d of existingConvos.docs) {
+              await deleteDoc(convoDocRef(d.id));
+            }
+            for (const u of seed.users) {
+              await setDoc(userDocRef(u.id), u);
+            }
+            for (const c of seed.conversations) {
+              await setDoc(convoDocRef(c.id), c);
+            }
+          }
+          liveState = seed;
+          showToast('Demo database restored to defaults.', 'success');
+          renderAll();
+        }
+      );
+    }
+
+    // Expose functions to global window scope for inline HTML event handlers
+    Object.assign(window, {
+      switchAuthTab,
+      fillCredentials,
+      handleLogin,
+      quickDemoLogin,
+      handleRegAvatarChange,
+      handleRegister,
+      handleLogout,
+      setChatFilter,
+      selectConversation,
+      closeMobileChat,
+      openImageLightbox,
+      toggleInfoDrawer,
+      handleChatFileSelected,
+      clearPendingAttachment,
+      handleChatDragOver,
+      handleChatDragLeave,
+      handleChatDrop,
+      handleSendMessage,
+      broadcastTyping,
+      closeModal,
+      openNewPrivateModal,
+      openAddNumberModal,
+      handleAddNewNumber,
+      startPrivateChatWith,
+      openCreateGroupModal,
+      handleCreateGroup,
+      openProfileModal,
+      handleProfilePhotoUpload,
+      handleRemoveProfilePhoto,
+      selectAvatarColor,
+      handleSaveProfile,
+      toggleAdminView,
+      closeAdminView,
+      adminToggleRole,
+      adminToggleActive,
+      adminDeleteMessage,
+      adminClearConversation,
+      resetDemoData
+    });
+
+    // ==================== INITIALIZATION ====================
+
+    window.addEventListener('resize', () => {
+      if (currentUserId) renderAll();
+    });
+
+    window.onload = async function () {
+      const nameInput = document.getElementById('profile-name-input');
+      if (nameInput) {
+        nameInput.addEventListener('input', updateProfilePreviewAvatar);
+      }
+      await initCloudSync();
+    };
+  </script>
+</body>
+</html>
